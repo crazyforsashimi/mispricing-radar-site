@@ -30,13 +30,24 @@ ${o.titleHtml || `<h1 style="margin: 0; font-size: 34px; font-weight: 700; lette
 <div style="font-size: 14px; color: ${C.mute};">${o.sub || ''}</div>
 </div>
 ${o.rightHtml || `<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
-<div style="${MONO} font-size: 22px; font-weight: 600;">${D.asof}</div>
-<div style="font-size: 12px; color: ${C.mute};">${o.rightSub || '收盘后自动更新'}</div>
+<div style="${MONO} font-size: 22px; font-weight: 600;">${D.intraday || D.asof}</div>
+<div style="font-size: 12px; color: ${C.mute};">${D.intraday ? '盘中快照 · 美东时间' : (o.rightSub || '收盘后自动更新')}</div>
 </div>`}
 </header>`;
   }
+  const WF = 'https://github.com/crazyforsashimi/mispricing-radar/actions/workflows/intraday.yml';
   function trial(D) {
-    return D.trial ? `<div style="background: ${C.warnBg}; border: 1px solid ${C.warnLine}; color: #6B3608; border-radius: 8px; padding: 12px 16px; font-size: 13px; line-height: 1.6;">试运行：阈值仍在用全池长历史回测确认中，结论仅供研究，不是交易指令。数据截至 ${D.asof} 收盘，生成于 ${D.generated}。</div>` : '';
+    const mode = D.intraday
+      ? `<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; color: #1F3F9E;">盘中快照 · 价格截至 ${D.intraday} 美东（约 15 分钟延迟）</span><span>分级是临时结果，不改动前瞻记录、不发邮件；收盘后的正式扫描会覆盖。</span></div>`
+      : `<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; color: #15171C;">收盘数据 · ${D.asof}</span><span>每个交易日收盘后自动更新；盘中想看最新价可手动刷新。</span></div>`;
+    const bar = `<div style="background: ${D.intraday ? '#E8EEFC' : '#FFFFFF'}; border: 1px solid ${D.intraday ? '#C3D2F7' : '#E3E1DA'}; border-radius: 8px; padding: 10px 16px; font-size: 13px; line-height: 1.6; color: #3F4656; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;">
+${mode}
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+<span style="font-size: 12px; color: #5B6070;">需登录 GitHub，点 Run workflow，约 2 分钟后刷新本页</span>
+<a href="${WF}" target="_blank" rel="noopener" style="text-decoration: none; background: #15171C; color: #FFFFFF; border-radius: 999px; padding: 8px 16px; font-weight: 600; white-space: nowrap;">↻ 盘中刷新</a>
+</div></div>`;
+    const t = D.trial ? `<div style="background: ${C.warnBg}; border: 1px solid ${C.warnLine}; color: #6B3608; border-radius: 8px; padding: 10px 16px; font-size: 13px; line-height: 1.6;">试运行：阈值仍在用全池长历史回测确认中，结论仅供研究，不是交易指令。生成于 ${D.generated}。</div>` : '';
+    return bar + t;
   }
   function footer(D) {
     return `<div style="font-size: 12px; color: ${C.mute}; line-height: 1.6; border-top: 1px solid ${C.line}; padding-top: 14px;">数据：Massive（行情）· SEC EDGAR（财报）· FRED（宏观）。每个交易日收盘后自动更新。仅供研究，不构成投资建议。</div>`;
