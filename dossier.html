@@ -170,14 +170,14 @@ ${newsHtml}
 </section>
 <section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
 <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">⑤ 赔率与下注方式</h2>
-<span style="font-size: 12px; color: #5B6070;">粗算假设：上行 = PE 回到 5 年 25% 分位（大科技回到中位数）；下行 = 同类机会入场后 120 日最大回撤的最差 25%</span></div>
+<span style="font-size: 12px; color: #5B6070;">粗算假设：上行 = PE 回到 5 年 25% 分位（大科技回到中位数）；下行 = 个股历史同类时刻之后 120 日内最大回撤的最差 25%，记录少时参考同类</span></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
 <div style="border: 1px solid #C3D2F7; background: #E8EEFC; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #1F3F9E;">上行目标</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #1F3F9E;">${nz(upPx) ? '$' + Math.round(upPx).toLocaleString() + ' · ' + pc(r.up, 0, true) : '—'}</span>
 <span style="font-size: 12px; color: #1F3F9E;">${nz(r.eps) ? `EPS ${fx(r.eps, 2)} × 5 年${r.up_q === 0.5 ? '中位' : ' 25% 分位'} PE ${fx(r.pe_tgt)}` : r.no_pe_reason || '无法计算'}</span></div>
 <div style="border: 1px solid #F0C9A3; background: #FCEFE3; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #8A4307;">压力情景</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #8A4307;">${nz(dnPx) ? '$' + Math.round(dnPx).toLocaleString() + ' · ' + pc(r.down) : '—'}</span>
-<span style="font-size: 12px; color: #8A4307;">${r.type}类同类机会 120 日最大回撤的最差 25%</span></div>
+<span style="font-size: 12px; color: #8A4307;">${r.down_n ? `自己历史 ${r.down_n} 次同类时刻（最差 25%：${pc(r.down_own)}）与${r.type}类（${pc(r.down_pool)}）按 ${r.down_n} : 4 加权` : `自己没有历史同类时刻，用${r.type}类的 ${pc(r.down_pool)}`}</span></div>
 <div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #5B6070;">赔率（粗算）</span><span style="${MONO} font-size: 24px; font-weight: 600;">${nz(r.odds) ? fx(r.odds) + ' : 1' : '—'}</span>
 <span style="font-size: 12px; color: #5B6070;">${r.odds >= 5 ? '赔率偏高时要警惕价值陷阱：PE 远低于自身历史，可能是盈利前景真的变了。' : ''}研究填写的“最坏情况估值”会覆盖压力情景</span></div>

@@ -158,7 +158,7 @@ ${tiers.map(([n, rule, act]) => `<div style="border: 1px solid #E3E1DA; border-r
 <div><span style="font-weight: 700; color: #15171C;">① 质量</span>：毛利率 ≥40%、营业利润率 ≥20%、ROE ≥15%。可用项全部满足（至少 2 项可用）= 达标，满足一项以上 = 部分</div>
 <div><span style="font-weight: 700; color: #15171C;">② 估值</span>：PE 5 年分位 ≤10% = 达标，≤20% = 部分。PE = 复权价 ÷ SEC 首次披露的 TTM EPS</div>
 <div><span style="font-weight: 700; color: #15171C;">③ 恐慌</span>：回撤 ≤−25% 且 RSI&lt;35（周期 / 高波动股 RSI&lt;30）= 达标；回撤 ≤−20% = 部分</div>
-<div><span style="font-weight: 700; color: #15171C;">⑤ 赔率</span>：上行（PE 回到 5 年 25% 分位；大科技 AAPL MSFT GOOGL AMZN META NVDA 回到中位数）÷ 下行（同类机会 120 日最大回撤的最差 25%：稳健 ${pc(D.downs.core)} · 高波动 ${pc(D.downs.hv)} · 周期 ${pc(D.downs.cyc)}）。≥2.5 = 达标，≥1.5 = 部分</div>
+<div><span style="font-weight: 700; color: #15171C;">⑤ 赔率</span>：上行（PE 回到 5 年 25% 分位；大科技 AAPL MSFT GOOGL AMZN META NVDA 回到中位数）÷ 下行（这只股票自己历史上“又便宜又暴跌”之后 120 日内又跌了多少，取最差 25%；记录少时参考同类股票——稳健 ${pc(D.downs.core)} · 高波动 ${pc(D.downs.hv)} · 周期 ${pc(D.downs.cyc)}，按“自己的次数 : 4”加权）。≥2.5 = 达标，≥1.5 = 部分</div>
 <div><span style="font-weight: 700; color: #15171C;">⑥ 环境</span>：市场在定价衰退（2 年期半年跌超 0.5pp 且 Sahm ≥0.5）时，所有标的降一级</div>
 <div><span style="font-weight: 700; color: #15171C;">④ 利空</span>：不参与量化初判，留给定性研究；但“财报暴雷坑”会加警示标签。① 缺失的标的最高只到“候选”。已是候选的标的用放宽阈值判断是否维持（滞后带）</div>
 </div>
