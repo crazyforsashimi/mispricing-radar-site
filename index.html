@@ -82,6 +82,31 @@ ${[r.v13, r.v52].map((v) => `<div style="display: flex; flex-direction: column; 
   const watchN = D.rows.filter((r) => r.tier.indexOf('观察') === 0).length;
   const summary = `今日筛选：${D.rows.length} 只 → 强候选 ${strong.length ? strong.join(' · ') : '0'} · 候选 ${cand.length} 只 · 观察 ${watchN} 只`;
 
+
+  // 算力租赁价格（GetDeploying 周度中位 + Ornn 成交指数）
+  function gpuSection() {
+    const G = D.gpu;
+    if (!G || !G.series || !G.series.H100) return '';
+    const h = G.series.H100;
+    const tight = h.chg13 > 0.05, loose = h.chg13 < -0.05;
+    const verdict = tight ? ['算力偏紧', 'warn'] : loose ? ['算力走弱', 'ok'] : ['基本持平', 'n'];
+    const cards = ['H100', 'H200', 'B200', 'A100'].filter((g) => G.series[g]).map((g, i) => {
+      const x = G.series[g], ornn = G.ornn && (G.ornn[g] ?? G.ornn[g + ' SXM'] ?? G.ornn[g + ' SXM4']);
+      const m = { k: 'GPU' + i, label: g + ' 按需租金', unit: '$/GPU·时', value: x.last.toFixed(2), chg: (x.chg13 > 0 ? '+' : '') + (x.chg13 * 100).toFixed(0) + '%',
+        tag: x.chg13 > 0.05 ? '上涨' : x.chg13 < -0.05 ? '下跌' : '持平', tk: x.chg13 > 0.05 ? 'warn' : x.chg13 < -0.05 ? 'ok' : 'n',
+        foot: `一年 ${x.chg_all > 0 ? '+' : ''}${(x.chg_all * 100).toFixed(0)}% · 竞价 ${x.spot.filter(R.nz).slice(-1)[0]?.toFixed(2) ?? '—'}${ornn ? ' · Ornn 成交 ' + ornn.toFixed(2) : ''} · ${x.n} 家厂商`,
+        ref: null, v: x.od, range: `${Math.min(...x.od.filter(R.nz)).toFixed(2)} – ${Math.max(...x.od.filter(R.nz)).toFixed(2)}`, start: x.start.slice(0, 7), end: x.d.slice(-1)[0].slice(0, 7) };
+      return cardHtml(m, 9, i);
+    }).join('');
+    return `<section style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">算力租赁价格</h2><span style="${gv(verdict[1])}">${verdict[0]}</span>
+<span style="font-size: 12px; color: #5B6070;">AI 算力供需的温度计：涨 = 需求大于供给（利好 ORCL、NVDA 等），跌 = 供给开始过剩 · 周线 · 13 周涨跌</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">${cards}</div>
+<div style="font-size: 11px; color: #5B6070; line-height: 1.6;">按需租金 = 各家云厂商公开报价先取每家中位、再取跨厂商中位（GetDeploying，CC BY 4.0）；竞价为可被中断的低价实例；Ornn OCPI 来自新兴云厂商的实际成交价。注意：样本厂商数量在增加，大客户的多年期合同通常比按需价低 30–50%。</div>
+</section>`;
+  }
+
   main.innerHTML = `${R.nav('index.html')}
 ${R.header({ eyebrow: 'OPPORTUNITY RADAR · 宏观环境', title: '这个环境会否决个股机会吗', sub: '利率与衰退 · 流动性 · 风险偏好，看水平也看趋势' }, D)}
 ${R.trial(D)}
@@ -127,6 +152,7 @@ ${M.liq_text.map((t) => `<div><span style="font-weight: 700; color: ${t.k === 'w
 <div style="color: #5B6070; font-size: 12px;">解读由规则根据当日数据自动生成</div>
 </div></div></div>
 </section>
+${gpuSection()}
 <a href="funnel.html" style="text-decoration: none; color: #1F3F9E; background: #E8EEFC; border: 1px solid #C3D2F7; border-radius: 10px; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center;">
 <span style="font-weight: 700; font-size: 14px;">${esc(summary)}</span>
 <span style="font-size: 13px; margin-left: auto; font-weight: 600;">查看筛选漏斗 →</span>
@@ -135,6 +161,7 @@ ${R.footer(D)}`;
 
   // 悬停读数
   main.querySelectorAll('.sp').forEach((host) => {
+    if (host.dataset.g === '9') return;   // 算力卡片暂不加悬停（日期序列不同）
     const m = M.groups[+host.dataset.g].cards[+host.dataset.c];
     const s = spark(m), svg = host.querySelector('svg');
     const dates = M.dates;
