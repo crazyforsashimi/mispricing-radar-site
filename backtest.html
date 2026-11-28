@@ -69,6 +69,7 @@ ${(() => { const sw = S['强候选'], beat = sw.med120 > base[120].med && sw.win
 <div>② <b style="color: #9DB5F5;">按入场赔率分组</b>：${so.filter((r) => r.n).map((r) => `赔率 ${r.k}：${r.n} 次，120 日中位 ${pc(r.med120)}、胜率 ${R.pc(r.win120, 0)}`).join('；')}。</div>
 <div>③ <b style="color: #9DB5F5;">候选的胜率略好于基准</b>（120 日 ${R.pc(S['候选'].win120, 0)} vs ${R.pc(base[120].win, 0)}），收益接近。</div>
 <div style="border-top: 1px solid #3A3F4B; padding-top: 8px; margin-top: 4px;"><b>规则变更记录 · 2026-11-28</b>：上行目标从“PE 回到 5 年中位数”改为“回到 5 年 25% 分位”。同一股票池（64 只）回测对比：候选及以上的 120 日收益中位 +10.0% → +16.5%、胜率 73% → 76%、120 日内最大回撤 −10.6% → −9.2%；但强候选没有改善（胜率 71% → 63%），把 LULU、QCOM 放回去检验也是同样结论。给强候选加赔率封顶（4 或 6）同样无效，所以没有采用。</div>
+<div style="margin-top: 4px;"><b>规则变更 · 2026-11-28（二）</b>：大科技（AAPL MSFT GOOGL AMZN META NVDA）的上行目标恢复为“回到 5 年中位数”，其余仍为 25% 分位。起因：GOOGL 2025 年 4 月跌到 145 美元时，②③① 全部达标，只因 25% 分位目标下赔率 1.42 而落选，之后 250 天 +119%。改后 GOOGL 在 2025-03-11 进入候选（250 日 +87%）；59 只全池回测：强候选 120 日中位 +18.9% → +20.0%、胜率 70% → 71%，候选 +18.4% → +16.7%、胜率 77% → 75%，整体基本持平。</div>
 <div style="color: #A9AEBA; font-size: 12px;">下一步：强候选的定义本身需要重新审视（例如恐慌深度、财报暴雷坑、盈利修正方向），并在独立事件层面（去掉同一次大跌的重复样本）重新检验；规则改动会先在这里回测，再上线。</div>
 </div></section>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; align-items: start;">

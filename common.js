@@ -194,7 +194,7 @@ ${mode}
           o.pct = w.filter((x) => x < o.pe).length / w.length * 100 + w.filter((x) => x === o.pe).length / w.length * 50;
           const s = w.slice().sort((x, y) => x - y), m = s.length;
           o.pe_med = m % 2 ? s[(m - 1) / 2] : (s[m / 2 - 1] + s[m / 2]) / 2;
-          const pos = (m - 1) * (T.up_q ?? 0.5), lo = Math.floor(pos);
+          const pos = (m - 1) * (r.up_q ?? T.up_q ?? 0.5), lo = Math.floor(pos);
           o.pe_tgt = s[lo] + (s[Math.min(lo + 1, m - 1)] - s[lo]) * (pos - lo);
         } else { o.pct = null; o.pe_med = null; o.pe_tgt = null; }
         o.up = nz(o.pe_tgt) ? o.pe_tgt / o.pe - 1 : null;
