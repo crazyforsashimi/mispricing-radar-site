@@ -35,16 +35,17 @@ ${o.rightHtml || `<div style="display: flex; flex-direction: column; align-items
 </div>`}
 </header>`;
   }
-  const WF = 'https://github.com/crazyforsashimi/mispricing-radar/actions/workflows/intraday.yml';
   function trial(D) {
+    const moves = (D.liveMoves || []);
     const mode = D.intraday
-      ? `<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; color: #1F3F9E;">盘中快照 · 价格截至 ${D.intraday} 美东（约 15 分钟延迟）</span><span>分级是临时结果，不改动前瞻记录、不发邮件；收盘后的正式扫描会覆盖。</span></div>`
-      : `<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; color: #15171C;">收盘数据 · ${D.asof}</span><span>每个交易日收盘后自动更新；盘中想看最新价可手动刷新。</span></div>`;
+      ? `<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; color: #1F3F9E;">实时快照 · 价格截至 ${D.intraday} 美东（Massive，约 15 分钟延迟）</span><span>分级是在你的浏览器里临时重算的，只在本设备显示，不改动前瞻记录、不发邮件。${moves.length ? '相对收盘：' + moves.map(esc).join('、') : '相对收盘分级没有变化。'} <a href="#" data-live-clear style="font-weight: 600;">回到收盘数据</a></span></div>`
+      : `<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 700; color: #15171C;">收盘数据 · ${D.asof}</span><span>每个交易日收盘后自动更新；盘中可以点右边按钮，用最新价重算。</span></div>`;
     const bar = `<div style="background: ${D.intraday ? '#E8EEFC' : '#FFFFFF'}; border: 1px solid ${D.intraday ? '#C3D2F7' : '#E3E1DA'}; border-radius: 8px; padding: 10px 16px; font-size: 13px; line-height: 1.6; color: #3F4656; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;">
 ${mode}
 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-<span style="font-size: 12px; color: #5B6070;">需登录 GitHub，点 Run workflow，约 2 分钟后刷新本页</span>
-<a href="${WF}" target="_blank" rel="noopener" style="text-decoration: none; background: #15171C; color: #FFFFFF; border-radius: 999px; padding: 8px 16px; font-weight: 600; white-space: nowrap;">↻ 盘中刷新</a>
+<span data-live-msg style="font-size: 12px; color: #5B6070;"></span>
+<a href="#" data-live-key style="font-size: 12px; color: #5B6070;">API key</a>
+<button type="button" data-live-go style="font: inherit; border: none; cursor: pointer; background: #15171C; color: #FFFFFF; border-radius: 999px; padding: 8px 16px; font-weight: 600; white-space: nowrap;">↻ 实时刷新</button>
 </div></div>`;
     const t = D.trial ? `<div style="background: ${C.warnBg}; border: 1px solid ${C.warnLine}; color: #6B3608; border-radius: 8px; padding: 10px 16px; font-size: 13px; line-height: 1.6;">试运行：阈值仍在用全池长历史回测确认中，结论仅供研究，不是交易指令。生成于 ${D.generated}。</div>` : '';
     return bar + t;
@@ -113,17 +114,165 @@ ${mode}
     hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); tip.style.display = 'none'; });
   }
 
+
+  /* ---------------- 实时刷新：浏览器直接拉 Massive 快照并按同一套规则重算 ----------------
+     API key 只存在本设备浏览器（localStorage 'massive_key'，与旧信号工具共用），不上传、不进仓库。 */
+  const LIVE_KEY = 'radar_live_v1', API = 'https://api.polygon.io';
+  const getKey = () => (localStorage.getItem('massive_key') || '').trim();
+  function keyDialog(onSave) {
+    const bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(21,23,28,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;';
+    bg.innerHTML = `<div style="background:#FFFFFF;border-radius:12px;padding:22px 24px;max-width:460px;width:100%;font-family:Inter,'Noto Sans SC',sans-serif;color:#15171C;display:flex;flex-direction:column;gap:12px;">
+<div style="font-size:16px;font-weight:700;">输入 Massive API key</div>
+<div style="font-size:12px;color:#5B6070;line-height:1.6;">仅保存在<b>本设备浏览器</b>（localStorage），不上传、不进仓库；和旧信号工具共用同一个 key。</div>
+<input type="password" autocomplete="off" style="font:inherit;font-size:14px;border:1px solid #C9CCD4;border-radius:8px;padding:10px 12px;" placeholder="Massive / Polygon API key">
+<div style="display:flex;gap:10px;justify-content:flex-end;">
+<button data-x style="font:inherit;border:1px solid #C9CCD4;background:#FFFFFF;border-radius:999px;padding:8px 16px;cursor:pointer;">取消</button>
+<button data-ok style="font:inherit;border:none;background:#15171C;color:#FFFFFF;border-radius:999px;padding:8px 16px;font-weight:600;cursor:pointer;">保存</button></div></div>`;
+    document.body.appendChild(bg);
+    const inp = bg.querySelector('input'); inp.value = getKey(); inp.focus();
+    const close = () => bg.remove();
+    bg.querySelector('[data-x]').onclick = close;
+    bg.onclick = (e) => { if (e.target === bg) close(); };
+    const ok = () => { const k = inp.value.trim(); if (!k) return; localStorage.setItem('massive_key', k); close(); onSave && onSave(); };
+    bg.querySelector('[data-ok]').onclick = ok;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') ok(); };
+  }
+
+  function levels(row, cy, T, relax) {
+    const h = relax ? T.hyst : { v: 0, dd: 0, rsi: 0, odds: 0 };
+    const { pct, dd, rsi, odds } = row;
+    const v = !nz(pct) ? NaN : pct <= T.v_ok + h.v ? 2 : pct <= T.v_part + h.v ? 1 : 0;
+    const rl = (cy ? T.rsi_cyc : T.rsi_core) + h.rsi;
+    const p = !nz(dd) ? 0 : (dd <= T.dd_ok + h.dd && rsi < rl) ? 2 : dd <= T.dd_part + h.dd ? 1 : 0;
+    const o = !nz(odds) ? NaN : odds >= T.o_ok - h.odds ? 2 : odds >= T.o_part - h.odds ? 1 : 0;
+    return { v, p, o };
+  }
+  const TIERS = ['无信号', '波段', '观察·等赔率', '观察·等恐慌', '候选', '强候选'];
+  function rawTier(row, cy, q, T, relax) {
+    const { v, p, o } = levels(row, cy, T, relax);
+    if (isNaN(v)) return '无信号';
+    let k;
+    if (q === '达标' && v === 2 && p === 2 && o === 2) k = 5;
+    else if (v >= 1 && p >= 1 && !(o < 1) && !isNaN(o) && !(cy && p < 2)) k = 4;
+    else if (v >= 1 && (p === 0 || (cy && p < 2))) k = 3;
+    else if (v >= 1 && p >= 1) k = 2;
+    else if (p >= 1) k = 1;
+    else k = 0;
+    if (q !== '达标' && k === 5) k = 4;
+    if (q === '缺失' && k > 4) k = 4;
+    return TIERS[k];
+  }
+  function rsiOf(c, n = 14) {
+    const a = 1 / n; let up = null, dn = null;
+    for (let i = 1; i < c.length; i++) {
+      if (!nz(c[i]) || !nz(c[i - 1])) continue;
+      const d = c[i] - c[i - 1], g = Math.max(d, 0), l = Math.max(-d, 0);
+      if (up === null) { up = g; dn = l; } else { up = (1 - a) * up + a * g; dn = (1 - a) * dn + a * l; }
+    }
+    return dn === 0 ? 100 : 100 - 100 / (1 + up / dn);
+  }
+  const STATE = { 2: '达标', 1: '部分', 0: '未达标' };
+  function recompute(D, L, prices) {
+    const T = D.thresholds, veto = D.macro.veto, moves = [], out = {};
+    const spy = L.spy.slice(); if (prices.SPY) { if (prices._replace) spy[spy.length - 1] = prices.SPY; else spy.push(prices.SPY); }
+    D.rows.forEach((r) => {
+      const lv = L.rows[r.ticker], p = prices[r.ticker];
+      if (!lv || !nz(p)) return;
+      const replace = prices._replace;
+      const c = lv.c.slice(); if (replace) c[c.length - 1] = p; else c.push(p);
+      const n = c.length, last = c[n - 1];
+      const hi = Math.max(...c.slice(-252).filter(nz)), ma = c.slice(-200).filter(nz);
+      const o = { px: last, dd: (last / hi - 1) * 100, rsi: rsiOf(c), ret20: (last / c[n - 21] - 1) * 100,
+        ma200: (last / (ma.reduce((x, y) => x + y, 0) / ma.length) - 1) * 100 };
+      const r60 = last / c[n - 61] - 1, s60 = spy[spy.length - 1] / spy[spy.length - 61] - 1;
+      o.ret60 = r60; o.spy60 = s60; o.excess = nz(lv.beta) ? r60 - lv.beta * s60 : r.excess;
+      if (nz(lv.eps)) {
+        o.pe = last / lv.eps; o.eps = lv.eps;
+        const w = (replace ? lv.pe.slice(0, -1) : lv.pe.slice(1)).filter(nz); w.push(o.pe);
+        if (w.length >= 250) {
+          o.pct = w.filter((x) => x < o.pe).length / w.length * 100 + w.filter((x) => x === o.pe).length / w.length * 50;
+          const s = w.slice().sort((x, y) => x - y), m = s.length;
+          o.pe_med = m % 2 ? s[(m - 1) / 2] : (s[m / 2 - 1] + s[m / 2]) / 2;
+        } else { o.pct = null; o.pe_med = null; }
+        o.up = nz(o.pe_med) ? o.pe_med / o.pe - 1 : null;
+        o.odds = nz(o.up) ? o.up / -r.down : null;
+      } else { o.pe = r.pe; o.pct = r.pct; o.pe_med = r.pe_med; o.up = r.up; o.odds = r.odds; }
+      const row = { ...r, ...o };
+      const strict = rawTier(row, r.cyc, r.quality, T, false);
+      const official = r.tier;   // 收盘时的正式分级 = 滞后带的“上一档”
+      let tier = strict;
+      if (RANK[official] >= 4 && RANK[strict] < RANK[official] && RANK[rawTier(row, r.cyc, r.quality, T, true)] >= RANK[official]) tier = official;
+      const held = tier !== strict;
+      if (veto && RANK[tier] > 0) tier = TIERS[RANK[tier] - 1];
+      const lvl = levels(row, r.cyc, T, false);
+      Object.assign(o, { tier, strict, held, v2: isNaN(lvl.v) ? '缺失' : STATE[lvl.v], v3: STATE[lvl.p], v5: isNaN(lvl.o) ? '缺失' : STATE[lvl.o] });
+      if (tier !== official && (RANK[tier] >= 4 || RANK[official] >= 4)) moves.push(`${r.ticker} ${official}→${tier}`);
+      out[r.ticker] = o;
+    });
+    return { out, moves };
+  }
+  async function liveRefresh(D) {
+    const key = getKey();
+    if (!key) { keyDialog(() => liveRefresh(D)); return; }
+    const msg = (t) => document.querySelectorAll('[data-live-msg]').forEach((e) => { e.textContent = t; });
+    msg('正在获取最新价…');
+    try {
+      const L = await fetch('live.json?' + D.generated).then((r) => r.json());
+      const names = Object.keys(L.rows).concat(['SPY']);
+      const prices = {}; let latest = 0;
+      for (let i = 0; i < names.length; i += 50) {
+        const url = `${API}/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(names.slice(i, i + 50).join(','))}&apiKey=${encodeURIComponent(key)}`;
+        const res = await fetch(url);
+        if (res.status === 401 || res.status === 403) { msg('API key 无效或无权限'); keyDialog(() => liveRefresh(D)); return; }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        (j.tickers || []).forEach((x) => {
+          const p = (x.min && x.min.c) || (x.day && x.day.c) || (x.lastTrade && x.lastTrade.p);
+          if (p) prices[x.ticker] = p;
+          if (x.updated) latest = Math.max(latest, x.updated / 1e6);
+        });
+      }
+      if (Object.keys(prices).length < names.length * 0.9) throw new Error(`只拿到 ${Object.keys(prices).length}/${names.length} 只的价格`);
+      const et = new Date(latest || Date.now()).toLocaleString('sv-SE', { timeZone: 'America/New_York' }).slice(0, 16);
+      prices._replace = et.slice(0, 10) <= L.asof;   // 快照仍是已入库的那个交易日：替换最后一天，而不是新增
+      const { out, moves } = recompute(D, L, prices);
+      localStorage.setItem(LIVE_KEY, JSON.stringify({ base: D.generated, time: et, rows: out, moves }));
+      location.reload();
+    } catch (e) { msg('刷新失败：' + e.message); }
+  }
+  function applyLive(D) {
+    try {
+      const s = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null');
+      if (!s || s.base !== D.generated) return;   // 有了新的收盘数据，旧的实时结果作废
+      D.rows.forEach((r) => { if (s.rows[r.ticker]) Object.assign(r, s.rows[r.ticker]); });
+      D.intraday = s.time; D.liveMoves = s.moves || [];
+    } catch (e) { /* 忽略损坏的缓存 */ }
+  }
+  function wireLive(D) {
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-live-go],[data-live-key],[data-live-clear]');
+      if (!t) return;
+      e.preventDefault();
+      if (t.hasAttribute('data-live-go')) liveRefresh(D);
+      else if (t.hasAttribute('data-live-key')) keyDialog();
+      else { localStorage.removeItem(LIVE_KEY); location.reload(); }
+    });
+  }
+
   function page(active, render) {
     fetch('data.json?' + Date.now()).then((r) => r.json()).then((D) => {
+      applyLive(D);
       D.rows.forEach((r) => { r.rank = RANK[r.tier]; });
       const app = document.getElementById('app');
       app.innerHTML = `<div style="font-family: Inter, 'Noto Sans SC', system-ui, sans-serif; color: ${C.ink}; background: ${C.bg}; min-height: 100vh; padding: 32px 32px 64px; box-sizing: border-box;">
 <div id="main" style="max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px;"></div></div>`;
       render(document.getElementById('main'), D);
+      wireLive(D);
     }).catch((e) => {
       document.getElementById('app').innerHTML = `<div style="padding:40px;font-family:sans-serif;color:#8A4307;">数据加载失败：${esc(e.message)}</div>`;
     });
   }
 
-  window.R = { C, MONO, esc, nz, fx, pc, pp, minus, nav, header, trial, footer, RANK, tierStyle, tierLabel, tierKind, tag, dossier, attachHover, page };
+  window.R = { recompute, C, MONO, esc, nz, fx, pc, pp, minus, nav, header, trial, footer, RANK, tierStyle, tierLabel, tierKind, tag, dossier, attachHover, page };
 })();
