@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错价机会雷达 · 数据表</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#F6F5F1}a{color:#1F4FD1}a:hover{color:#163A9E}tbody tr{cursor:pointer}tbody tr:hover td{background:#FAFAF7!important}@media(max-width:700px){#app>div{padding:20px 14px 48px!important}}</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+R.page('table.html', (main, D) => {
+  const { MONO, esc, nz } = R;
+  const T = D.thresholds;
+  const DATA = D.rows.map((r) => ({
+    t: r.ticker, sec: r.sector, typ: r.type, tier: r.tier, q: r.quality, v2: r.v2, v3: r.v3, v5: r.v5, lm: r.landmine,
+    px: r.px, pe: r.pe, pct: r.pct, dd: r.dd, rsi: r.rsi, ma: r.ma200, r20: r.ret20,
+    ex: nz(r.excess) ? r.excess * 100 : null, gm: nz(r.gross_margin) ? r.gross_margin * 100 : null,
+    opm: nz(r.op_margin) ? r.op_margin * 100 : null, roe: nz(r.roe) ? r.roe * 100 : null,
+    up: nz(r.up) ? r.up * 100 : null, dn: nz(r.down) ? r.down * 100 : null, ratio: r.odds, cyc: r.cyc
+  }));
+  const RANK = { '强候选': 1, '候选': 2, '观察·等恐慌': 3, '观察·等赔率': 4, '波段': 5, '无信号': 6 };
+  const SRANK = { '达标': 1, '部分': 2, '未达标': 3, '缺失': 4 };
+  const st = { sortKey: 'tierRank', dir: 1, tier: '全部', typ: '全部', q: '' };
+  const tdBase = 'padding: 9px 12px; border-bottom: 1px solid #EEECE6; white-space: nowrap; text-align: right;';
+  const hit = ' background: #E8EEFC; color: #1F3F9E; font-weight: 600;';
+  const num = (v, d, suffix) => v == null ? '—' : R.minus((v > 0 && suffix === '%s' ? '+' : '') + v.toFixed(d) + (suffix === '%s' ? '' : (suffix || '')));
+  const stStyle = (s) => {
+    const b = tdBase + ' text-align: center; font-size: 12px;';
+    if (s === '达标') return b + hit;
+    if (s === '部分') return b + ' color: #8A4307; font-weight: 600;';
+    if (s === '缺失') return b + ' color: #8A8F9C;';
+    return b + ' color: #5B6070;';
+  };
+  const COLS = [
+    { key: 't', label: '代码', sub: '', get: (r) => r.t },
+    { key: 'sec', label: '行业', sub: '', get: (r) => r.sec },
+    { key: 'typ', label: '类型', sub: '', get: (r) => r.typ },
+    { key: 'tierRank', label: '量化初判', sub: '', get: (r) => RANK[r.tier] },
+    { key: 'q', label: '① 质量', sub: '状态', get: (r) => SRANK[r.q] },
+    { key: 'v2', label: '② 估值', sub: '状态', get: (r) => SRANK[r.v2] },
+    { key: 'v3', label: '③ 恐慌', sub: '状态', get: (r) => SRANK[r.v3] },
+    { key: 'v5', label: '⑤ 赔率', sub: '状态', get: (r) => SRANK[r.v5] },
+    { key: 'px', label: '价格', sub: '$', get: (r) => r.px },
+    { key: 'pe', label: 'PE', sub: 'TTM', get: (r) => r.pe },
+    { key: 'pct', label: 'PE 分位', sub: '5 年 %', get: (r) => r.pct },
+    { key: 'dd', label: '距高点', sub: '52 周 %', get: (r) => r.dd },
+    { key: 'rsi', label: 'RSI', sub: '14 日', get: (r) => r.rsi },
+    { key: 'ma', label: '距 MA200', sub: '%', get: (r) => r.ma },
+    { key: 'r20', label: '20 日涨跌', sub: '%', get: (r) => r.r20 },
+    { key: 'ex', label: '超额', sub: '60 日 %', get: (r) => r.ex },
+    { key: 'gm', label: '毛利率', sub: '%', get: (r) => r.gm },
+    { key: 'opm', label: '营业利润率', sub: '%', get: (r) => r.opm },
+    { key: 'roe', label: 'ROE', sub: '%', get: (r) => r.roe },
+    { key: 'up', label: '上行', sub: '%', get: (r) => r.up },
+    { key: 'dn', label: '下行', sub: '%', get: (r) => r.dn },
+    { key: 'ratio', label: '赔率', sub: '上 ÷ 下', get: (r) => r.ratio }
+  ];
+  const ASC = ['pct', 'dd', 'rsi', 'tierRank', 'q', 'v2', 'v3', 'v5', 't', 'sec', 'typ', 'pe', 'ma', 'r20', 'ex', 'dn'];
+
+  main.innerHTML = `${R.nav('table.html')}
+${R.header({ eyebrow: 'OPPORTUNITY RADAR · 数据表', titleHtml: '<h1 style="margin: 0; font-size: 32px; font-weight: 700;">全池量化数据</h1>', sub: '点击表头排序，用上方条件筛选，点击一行打开研究底稿。蓝色底 = 该项已达到“错价”阈值', rightSub: `全池 ${DATA.length} 只 · 收盘后自动更新` }, D)}
+${R.trial(D)}
+<section style="display: flex; flex-direction: column; gap: 12px; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 14px 16px;">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><span style="font-size: 12px; color: #5B6070; font-weight: 600; width: 64px;">量化初判</span><span id="tierChips" style="display: contents;"></span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><span style="font-size: 12px; color: #5B6070; font-weight: 600; width: 64px;">类型</span><span id="typeChips" style="display: contents;"></span>
+<div style="flex: 1 1 40px;"></div>
+<label for="tk-search" style="font-size: 12px; color: #5B6070; font-weight: 600;">搜索</label>
+<input id="tk-search" type="text" placeholder="代码或行业" style="font: inherit; font-size: 13px; border: 1px solid #C9CCD4; border-radius: 8px; padding: 8px 12px; width: 180px; min-height: 36px; box-sizing: border-box;">
+<span id="shown" style="${MONO} font-size: 12px; color: #5B6070;"></span></div>
+</section>
+<div style="overflow-x: auto; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px;">
+<table style="border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 1800px; width: 100%;"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; color: #5B6070; line-height: 1.6;">
+<span>赔率 = 上行 ÷ 下行。上行：PE 回到 5 年中位；下行：同类机会 120 日最大回撤的最差 25%（稳健 ${R.pc(D.downs.core)} · 高波动 ${R.pc(D.downs.hv)} · 周期 ${R.pc(D.downs.cyc)}）</span>
+<span>超额 = 近 60 日个股涨跌扣除 Beta × SPY</span>
+<span>${D.groups.no_eps.join('、')} 暂缺季度 EPS；${D.groups.reit.join('、')} 是 REIT，不用 PE；银行不看利润率</span>
+<span>⚠️ = 近 15 个交易日财报后单日跌超 6%</span>
+</div>
+${R.footer(D)}`;
+
+  const chip = (label, active, pick) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = pick;
+    b.style.cssText = 'font: inherit; font-size: 13px; min-height: 36px; padding: 6px 14px; border-radius: 999px; cursor: pointer; ' + (active ? 'background: #15171C; color: #FFFFFF; border: 1px solid #15171C; font-weight: 600;' : 'background: #FFFFFF; color: #3F4656; border: 1px solid #C9CCD4;');
+    return b;
+  };
+  const countOf = (t) => t === '全部' ? DATA.length : DATA.filter((r) => t === '观察' ? r.tier.indexOf('观察') === 0 : r.tier === t).length;
+  document.getElementById('tk-search').oninput = (e) => { st.q = e.target.value; draw(); };
+
+  function draw() {
+    const tc = document.getElementById('tierChips'); tc.textContent = '';
+    ['全部', '强候选', '候选', '观察', '波段', '无信号'].forEach((t) => tc.appendChild(chip(t + ' ' + countOf(t), st.tier === t, () => { st.tier = t; draw(); })));
+    const yc = document.getElementById('typeChips'); yc.textContent = '';
+    ['全部', '稳健复利', '周期', '高波动'].forEach((t) => yc.appendChild(chip(t, st.typ === t, () => { st.typ = t; draw(); })));
+    const ql = st.q.trim().toLowerCase();
+    let list = DATA.filter((r) => {
+      if (st.tier !== '全部') { if (st.tier === '观察') { if (r.tier.indexOf('观察') !== 0) return false; } else if (r.tier !== st.tier) return false; }
+      if (st.typ !== '全部' && r.typ !== st.typ) return false;
+      if (ql && r.t.toLowerCase().indexOf(ql) < 0 && r.sec.indexOf(st.q.trim()) < 0) return false;
+      return true;
+    });
+    const col = COLS.find((c) => c.key === st.sortKey) || COLS[3];
+    list = list.slice().sort((a, b) => {
+      const x = col.get(a), y = col.get(b);
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      if (typeof x === 'string') return x.localeCompare(y) * st.dir;
+      if (x !== y) return (x - y) * st.dir;
+      return (b.ratio || 0) - (a.ratio || 0) || a.t.localeCompare(b.t);
+    });
+    document.getElementById('shown').textContent = `显示 ${list.length} / ${DATA.length}`;
+    const th = document.getElementById('thead');
+    th.innerHTML = COLS.map((c, i) => `<th scope="col" style="padding: 10px 12px; border-bottom: 2px solid #15171C; background: #FAFAF7; vertical-align: bottom; text-align: ${i < 4 ? 'left' : (i < 8 ? 'center' : 'right')};${i === 0 ? ' position: sticky; left: 0; z-index: 2; border-right: 1px solid #E3E1DA;' : ''}">
+<button type="button" data-k="${c.key}" style="all: unset; cursor: pointer; display: inline-flex; flex-direction: column; gap: 2px; min-height: 28px; justify-content: center;">
+<span style="font-size: 12px; font-weight: 700; color: #15171C; white-space: nowrap;">${c.label}${c.key === st.sortKey ? (st.dir === 1 ? ' ↑' : ' ↓') : ''}</span>
+<span style="font-size: 10px; font-weight: 500; color: #5B6070; white-space: nowrap;">${c.sub}</span></button></th>`).join('');
+    th.querySelectorAll('button').forEach((b) => b.onclick = () => { const k = b.dataset.k; st.dir = st.sortKey === k ? -st.dir : (ASC.includes(k) ? 1 : -1); st.sortKey = k; draw(); });
+    const tierTd = (t) => tdBase + ' text-align: left;' + (t === '强候选' ? ' color: #1F3F9E; font-weight: 700;' : t === '候选' ? ' color: #1F3F9E; font-weight: 600;' : t === '波段' ? ' color: #8A4307; font-weight: 600;' : ' color: #3F4656;');
+    const rsiHit = (r) => r.rsi != null && r.rsi < (r.cyc ? T.rsi_cyc : T.rsi_core);
+    document.getElementById('tbody').innerHTML = list.map((r) => `<tr data-t="${esc(r.t)}">
+<td style="${tdBase}${MONO} text-align: left; font-weight: 600; position: sticky; left: 0; background: #FFFFFF; z-index: 1; border-right: 1px solid #E3E1DA;">${esc(r.t)}${r.lm ? ' <span title="' + esc(r.lm) + '">⚠️</span>' : ''}</td>
+<td style="${tdBase} text-align: left; color: #3F4656;">${esc(r.sec)}</td>
+<td style="${tdBase} text-align: left; color: #3F4656;">${r.typ}</td>
+<td style="${tierTd(r.tier)}">${R.tierLabel(r.tier)}</td>
+<td style="${stStyle(r.q)}">${r.q}</td><td style="${stStyle(r.v2)}">${r.v2}</td><td style="${stStyle(r.v3)}">${r.v3}</td><td style="${stStyle(r.v5)}">${r.v5}</td>
+<td style="${tdBase}${MONO}">${num(r.px, 2)}</td>
+<td style="${tdBase}${MONO}">${num(r.pe, 1)}</td>
+<td style="${tdBase}${MONO}${r.pct != null && r.pct <= T.v_ok ? hit : ''}">${num(r.pct, 1)}</td>
+<td style="${tdBase}${MONO}${r.dd != null && r.dd <= T.dd_ok ? hit : ''}">${num(r.dd, 1)}</td>
+<td style="${tdBase}${MONO}${rsiHit(r) ? hit : ''}">${num(r.rsi, 1)}</td>
+<td style="${tdBase}${MONO}">${num(r.ma, 1, '%s')}</td>
+<td style="${tdBase}${MONO}">${num(r.r20, 1, '%s')}</td>
+<td style="${tdBase}${MONO}">${num(r.ex, 1, '%s')}</td>
+<td style="${tdBase}${MONO}">${num(r.gm, 1)}</td>
+<td style="${tdBase}${MONO}">${num(r.opm, 1)}</td>
+<td style="${tdBase}${MONO}">${num(r.roe, 1)}</td>
+<td style="${tdBase}${MONO}">${num(r.up, 1, '%s')}</td>
+<td style="${tdBase}${MONO}">${num(r.dn, 1)}</td>
+<td style="${tdBase}${MONO}${r.ratio != null && r.ratio >= T.o_ok ? hit : ''}">${num(r.ratio, 1)}</td></tr>`).join('');
+    document.querySelectorAll('#tbody tr').forEach((tr) => tr.onclick = () => { location.href = R.dossier(tr.dataset.t); });
+  }
+  const p = new URLSearchParams(location.search).get('tier'); if (p) st.tier = p;
+  draw();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错价机会雷达 · 股票池</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#F6F5F1}a{color:#1F4FD1}a:hover{color:#163A9E}@media(max-width:700px){#app>div{padding:20px 14px 48px!important}}</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+R.page('pool.html', (main, D) => {
+  const { MONO, esc } = R;
+  const G = D.groups, by = Object.fromEntries(D.rows.map((r) => [r.ticker, r]));
+  const MISS = [...G.no_eps, ...G.reit];
+  const chip = (t) => {
+    const base = `${MONO} font-size: 13px; font-weight: 600; border-radius: 4px; padding: 3px 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;`;
+    let s;
+    if (G.cyc.includes(t)) s = base + ' background: #FCEFE3; border: 1px solid #F0C9A3; color: #8A4307;';
+    else if (G.hv.includes(t)) s = base + ' background: #E8EEFC; border: 1px solid #C3D2F7; color: #1F3F9E;';
+    else s = base + ' background: #FFFFFF; border: 1px solid #C9CCD4; color: #15171C;';
+    if (MISS.includes(t)) s += ' border-style: dashed; border-color: #5B6070;';
+    const r = by[t], k = r ? R.tierKind(r.tier) : 'none';
+    const dot = k === 'strong' ? '<span style="width: 7px; height: 7px; border-radius: 50%; background: #1F4FD1;"></span>'
+      : k === 'cand' ? '<span style="width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #1F4FD1; box-sizing: border-box;"></span>' : '';
+    return `<a href="${R.dossier(t)}" title="${esc((r ? r.name + ' · ' + r.tier : t))}" style="${s}">${t}${MISS.includes(t) ? '*' : ''}${dot}</a>`;
+  };
+  main.innerHTML = `${R.nav('pool.html')}
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #15171C; padding-bottom: 18px;">
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="font-size: 12px; letter-spacing: 0.12em; color: #5B6070; font-weight: 600;">UNIVERSE</div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 700;">股票池：各行业优质资产 ${D.rows.length} 只</h1>
+<div style="font-size: 14px; color: #5B6070;">标准：大市值、护城河清晰、长期盈利和现金流稳定、资产负债表稳健。不含中概</div>
+</div>
+<div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px;">
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="${MONO} font-weight: 600; background: #FFFFFF; border: 1px solid #C9CCD4; border-radius: 4px; padding: 2px 6px;">AAPL</span>稳健复利</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="${MONO} font-weight: 600; background: #FCEFE3; border: 1px solid #F0C9A3; color: #8A4307; border-radius: 4px; padding: 2px 6px;">MU</span>周期</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="${MONO} font-weight: 600; background: #E8EEFC; border: 1px solid #C3D2F7; color: #1F3F9E; border-radius: 4px; padding: 2px 6px;">NVDA</span>高波动 / 主题</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="${MONO} font-weight: 600; background: #FFFFFF; border: 1px dashed #5B6070; border-radius: 4px; padding: 2px 6px;">V*</span>PE 缺失或不适用</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1F4FD1;"></span>强候选</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 7px; height: 7px; border-radius: 50%; border: 2px solid #1F4FD1; box-sizing: border-box;"></span>候选</span>
+</div>
+</header>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px;">
+${D.sectors.map((s) => `<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline;"><h2 style="margin: 0; font-size: 15px; font-weight: 700;">${esc(s.name)}</h2><span style="${MONO} font-size: 13px; color: #5B6070;">${s.tickers.length} 只</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px;">${s.tickers.map(chip).join('')}</div></div>`).join('')}
+</div>
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px;">
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700;">从旧信号池移出</h3>
+<div style="font-size: 13px; line-height: 1.7;"><span style="${MONO} font-weight: 600;">BABA</span> 中概　·　<span style="${MONO} font-weight: 600;">COIN LEU NET SNOW</span> 盈利不稳定或尚未盈利，不符合“优质资产”　·　<span style="${MONO} font-weight: 600;">QQQ SPY SOXX XLU</span> 移到大盘层，用于 VIX / 宽度类机会</div>
+<div style="font-size: 12px; color: #5B6070;">它们仍留在原来的信号系统里，不受影响</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700;">为什么要分类型</h3>
+<div style="font-size: 13px; line-height: 1.7;">回测显示：周期 / 高波动股只是“便宜 + 跌得深”时，60 天胜率只有 38%，必须等到恐慌（RSI&lt;30）才出手；稳健复利型的估值地板含金量更高。周期股还要额外看 P/S，避开“盈利顶点时 PE 最低”的陷阱</div>
+</div>
+</section>
+${R.footer(D)}`;
+});
+</script>
+</body>
+</html>

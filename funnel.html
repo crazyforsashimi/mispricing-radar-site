@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错价机会雷达 · 筛选漏斗</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#F6F5F1}a{color:#1F4FD1}a:hover{color:#163A9E}@media(max-width:700px){#app>div{padding:20px 14px 48px!important}}</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+R.page('funnel.html', (main, D) => {
+  const { MONO, esc, fx, pc, pp, nz } = R;
+  const T = D.thresholds, M = D.macro;
+
+  const dim = (s, text) => {
+    const base = 'border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; height: 100%; box-sizing: border-box;';
+    const map = {
+      ok: { box: base + ' background: #E8EEFC; border: 1px solid #C3D2F7;', head: 'font-size: 12px; font-weight: 700; color: #1F3F9E;', label: '达标' },
+      part: { box: base + ' background: #FFFFFF; border: 2px solid #B4570A;', head: 'font-size: 12px; font-weight: 700; color: #8A4307;', label: '部分' },
+      no: { box: base + ' background: #FCEFE3; border: 2px solid #B4570A;', head: 'font-size: 12px; font-weight: 700; color: #8A4307;', label: '未达标' },
+      miss: { box: base + ' background: #FFFFFF; border: 2px solid #B4570A;', head: 'font-size: 12px; font-weight: 700; color: #8A4307;', label: '缺失' },
+      todo: { box: base + ' background: #FFFFFF; border: 2px dashed #5B6070;', head: 'font-size: 12px; font-weight: 700; color: #3F4656;', label: '待研究' },
+      bad: { box: base + ' background: #FCEFE3; border: 2px solid #B4570A;', head: 'font-size: 12px; font-weight: 700; color: #8A4307;', label: '否决' }
+    };
+    const m = map[s];
+    return `<div style="padding: 10px 8px;"><div style="${m.box}"><div style="${m.head}">${m.label}</div><div style="font-size: 12px; line-height: 1.5; color: #15171C; white-space: pre-line;">${esc(R.minus(text))}</div></div></div>`;
+  };
+  const SK = { '达标': 'ok', '部分': 'part', '未达标': 'no', '缺失': 'miss' };
+  const vs = (t) => R.tierStyle(t, 14, '6px 10px').replace('border-radius: 4px', 'border-radius: 6px');
+
+  const qText = (r) => {
+    const v = { '毛利率': r.gross_margin, '营业利润率': r.op_margin, 'ROE': r.roe };
+    const lines = r.quality_items.map((i) => `${i.k} ${pc(v[i.k])}${i.ok ? '' : ' ✗'}`);
+    if (D.groups.banks.includes(r.ticker)) lines.push('银行不看利润率');
+    if (!r.quality_items.some((i) => i.k === 'ROE') && nz(r.roe) === false && r.quality !== '缺失') lines.push('ROE 不适用');
+    if (r.one_off) lines.push('一次性收益已标准化');
+    return lines.join('\n') || '数据缺失';
+  };
+  const pText = (r) => `距高点 ${pp(r.dd)}\nRSI ${fx(r.rsi)}（阈值 ${r.cyc ? T.rsi_cyc : T.rsi_core}）\n${r.ma200 < 0 ? '低于' : '高于'} MA200 ${fx(Math.abs(r.ma200), 0)}%`;
+  const fourText = (r) => {
+    const own = nz(r.excess) && r.excess < -0.05;
+    let s = `${own ? '个股独立下跌' : '跟随大盘'}\n超额 ${pc(r.excess, 1, true)}`;
+    if (r.landmine) s += `\n⚠️ 财报暴雷坑：${r.landmine}`;
+    else s += '\n利空性质 ◇ 定性研究';
+    return s;
+  };
+  const oText = (r) => `${pc(r.up, 0, true)} / ${pc(r.down)}\n赔率 ${fx(r.odds)}` + (r.odds >= 5 ? '\n可能偏乐观（中位含高估值期）' : '');
+  const why = (r) => {
+    const pre = r.landmine ? '⚠️ 刚经历财报暴跌，先确认是不是基本面变了。' : '';
+    if (r.tier === '强候选') return pre + '估值、恐慌、质量、赔率全部达标。关键在 ④：市场在担心什么，是错价还是真问题？';
+    if (r.tier === '候选') {
+      const miss = [];
+      if (r.quality !== '达标') miss.push(`质量${r.quality}`);
+      if (r.v2 !== '达标') miss.push(`PE 分位 ${fx(r.pct, 0)} 未到 ${T.v_ok}`);
+      if (r.v3 !== '达标') miss.push(r.dd > T.dd_ok ? `回撤未到 ${T.dd_ok}%` : `RSI ${fx(r.rsi, 0)} 未到 ${r.cyc ? T.rsi_cyc : T.rsi_core}`);
+      if (r.v5 !== '达标') miss.push(`赔率 ${fx(r.odds)} 未到 ${T.o_ok}`);
+      return pre + (miss.length ? '未到强候选：' + miss.join('；') : '各项达标，因滞后带或数据缺失维持候选');
+    }
+    if (r.tier === '观察·等赔率') return pre + `便宜也被杀了，但估值回到中位只有 ${pc(r.up, 0, true)}，不值得重仓`;
+    if (r.tier === '观察·等恐慌') return pre + (r.cyc ? `${r.type}股规则：必须等 RSI<${T.rsi_cyc} 再出手` : '估值到了，恐慌还不够');
+    return pre;
+  };
+
+  const v2ok = (r) => r.v2 === '达标' || r.v2 === '部分';
+  const n2 = D.rows.filter(v2ok).length, n3 = D.rows.filter((r) => nz(r.dd) && r.dd <= T.dd_part).length;
+  const cands = D.rows.filter((r) => v2ok(r) && nz(r.dd) && r.dd <= T.dd_part).sort((a, b) => b.rank - a.rank || (b.odds || 0) - (a.odds || 0));
+  const cnt = (t) => cands.filter((r) => t === '观察' ? r.tier.indexOf('观察') === 0 : r.tier === t).length;
+  const inCards = new Set(cands.map((r) => r.ticker));
+  const watch = D.rows.filter((r) => r.tier === '观察·等恐慌' && !inCards.has(r.ticker)).sort((a, b) => (a.pct ?? 99) - (b.pct ?? 99));
+  const swing = D.rows.filter((r) => r.tier === '波段').sort((a, b) => a.dd - b.dd);
+  const trigger = (r) => {
+    const t = [];
+    if (r.dd > T.dd_part) t.push(`回撤到 ${T.dd_part}%（还差 ${fx(r.dd - T.dd_part)}pp）`);
+    if (r.cyc && r.rsi >= T.rsi_cyc) t.push(`RSI<${T.rsi_cyc}`);
+    return t.join(' 且 ') || '等待恐慌确认';
+  };
+  const swingNote = (r) => !nz(r.pct) ? (r.no_pe_reason || 'PE 不可用') : r.pct >= 80 ? '估值偏高，非错价' : r.pct >= 50 ? '估值在中位以上' : r.rsi >= 50 ? '已反弹，RSI 不低' : `估值未到地板（分位 ${fx(r.pct, 0)}）`;
+
+  const listRow = (w, note) => `<a href="${R.dossier(w.ticker)}" style="text-decoration: none; color: inherit; display: grid; grid-template-columns: 80px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; border-top: 1px solid #EEECE6; padding-top: 10px; font-size: 13px;">
+<div style="${MONO} font-weight: 600; font-size: 15px;">${w.ticker}</div>
+<div><div style="font-size: 11px; color: #5B6070;">PE / 分位</div><div style="${MONO}">${fx(w.pe)} / ${fx(w.pct, 0)}%</div></div>
+<div><div style="font-size: 11px; color: #5B6070;">距高点</div><div style="${MONO}">${pp(w.dd)}</div></div>
+<div><div style="font-size: 11px; color: #5B6070;">RSI</div><div style="${MONO}">${fx(w.rsi)}</div></div>
+<div><div style="font-size: 11px; color: #5B6070;">${note[0]}</div><div style="font-size: 12px;">${esc(note[1])}</div></div></a>`;
+  const tp = (t) => R.tierStyle(t);
+  const tiers = [
+    ['强候选', `② 估值、③ 恐慌、① 质量、⑤ 赔率全部达标，⑥ 不否决`, '优先研究，研究通过可以重仓'],
+    ['候选', '② 和 ③ 至少部分达标，⑤ 赔率 ≥1.5；周期 / 高波动股要求 ③ 达标', '进入研究，结论决定 A / B'],
+    ['观察·等恐慌', '估值到了，恐慌没到；周期 / 高波动股 RSI 未破 30 也归这里', '提前研究，触发后直接出手'],
+    ['观察·等赔率', '估值和恐慌都到了，但上行空间不够（赔率 <1.5）', '等价格更低，或等盈利预期改善'],
+    ['波段', '③ 被杀了，但 ② 估值不便宜', '只做短线反弹，不是错价机会'],
+    ['无信号', '② 和 ③ 都没触发', '不看']
+  ];
+
+  main.innerHTML = `${R.nav('funnel.html')}
+${R.header({ eyebrow: 'OPPORTUNITY RADAR · 筛选漏斗', title: '谁被市场定价错了', sub: '估值到地板 × 恐慌已发生 → 候选 → 六维记分卡 → 研究底稿' }, D)}
+${R.trial(D)}
+<a href="index.html" style="text-decoration: none; color: #F6F5F1; background: #15171C; border-radius: 10px; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center;">
+<span style="font-size: 12px; color: #A9AEBA; font-weight: 600; letter-spacing: 0.08em;">⑥ 环境</span>
+<span style="font-weight: 700; font-size: 14px;">${esc(M.head)} · ${M.veto ? '⛔ 宏观否决生效，全部降一档' : '不否决个股机会'}</span>
+<span style="font-size: 13px; color: #9DB5F5; margin-left: auto;">查看宏观环境 →</span>
+</a>
+<section style="display: flex; flex-direction: column; gap: 12px;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">筛选漏斗</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 0; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; overflow: hidden;">
+${[['股票池', D.rows.length, '各行业优质公司'], ['② 估值到地板', n2, `PE 处于自身 5 年 ≤${T.v_part}% 分位`], ['③ 被重杀', n3, `距 52 周高点 ≤ ${T.dd_part}%`]].map(([k, v, s]) => `<div style="flex: 1 1 200px; padding: 16px 20px; border-right: 1px solid #E3E1DA; display: flex; flex-direction: column; gap: 4px;">
+<div style="font-size: 12px; color: #5B6070;">${k}</div><div style="${MONO} font-size: 28px; font-weight: 600;">${v}</div><div style="font-size: 12px; color: #5B6070;">${R.minus(s)}</div></div>`).join('')}
+<div style="flex: 1 1 200px; padding: 16px 20px; background: #E8EEFC; display: flex; flex-direction: column; gap: 4px;">
+<div style="font-size: 12px; color: #1F3F9E; font-weight: 600;">两者都满足 → 进入记分卡</div>
+<div style="${MONO} font-size: 28px; font-weight: 600; color: #1F3F9E;">${cands.length}</div>
+<div style="font-size: 12px; color: #1F3F9E;">强候选 ${cnt('强候选')} · 候选 ${cnt('候选')} · 观察 ${cnt('观察')}</div>
+</div></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">候选 · 六维记分卡</h2>
+<div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #5B6070;">
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #1F4FD1;"></span>达标</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #FFFFFF; border: 2px solid #B4570A; box-sizing: border-box;"></span>部分 / 存疑</span>
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #FFFFFF; border: 2px dashed #5B6070; box-sizing: border-box;"></span>待定性研究</span>
+</div></div>
+<div style="overflow-x: auto; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px;">
+<div style="min-width: 1180px; display: flex; flex-direction: column;">
+<div style="display: grid; grid-template-columns: 170px repeat(6, minmax(0, 1fr)) 170px; gap: 0; font-size: 12px; color: #5B6070; font-weight: 600; border-bottom: 1px solid #E3E1DA; background: #FAFAF7;">
+<div style="padding: 12px 16px;">标的</div><div style="padding: 12px 12px;">① 值得押</div><div style="padding: 12px 12px;">② 预期悲观</div><div style="padding: 12px 12px;">③ 恐慌已发生</div><div style="padding: 12px 12px;">④ 利空非结构性</div><div style="padding: 12px 12px;">⑤ 赔率</div><div style="padding: 12px 12px;">⑥ 环境</div><div style="padding: 12px 16px;">量化初判</div>
+</div>
+${cands.length ? cands.map((c) => `<div style="display: grid; grid-template-columns: 170px repeat(6, minmax(0, 1fr)) 170px; gap: 0; border-bottom: 1px solid #EEECE6; align-items: stretch;">
+<div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<div style="${MONO} font-size: 18px; font-weight: 600;">${c.ticker}</div>
+<div style="font-size: 12px; color: #5B6070;">${esc(c.name)}</div>
+<div style="${MONO} font-size: 13px;">$${fx(c.px, 2)}</div>
+<div style="font-size: 11px; color: #3F4656; background: #ECEDF1; border-radius: 4px; padding: 2px 6px; align-self: flex-start;">${c.type}</div>
+</div>
+${dim(SK[c.quality], qText(c))}${dim(SK[c.v2], `PE ${fx(c.pe)}\n5 年分位 ${fx(c.pct)}%\n中位 ${fx(c.pe_med)}`)}${dim(SK[c.v3], pText(c))}${dim('todo', fourText(c))}${dim(SK[c.v5], oText(c))}${dim(M.veto ? 'bad' : 'ok', M.veto ? '宏观否决\n降一档' : `不否决\n萨姆 ${fx(M.sahm, 2)}`)}
+<div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; justify-content: center;">
+<div style="${vs(c.tier)}">${R.tierLabel(c.tier)}</div>
+<div style="font-size: 12px; color: #5B6070; line-height: 1.5;">${esc(R.minus(why(c)))}</div>
+<a href="${R.dossier(c.ticker)}" style="font-size: 13px; font-weight: 600; text-decoration: none;">打开研究底稿 →</a>
+</div></div>`).join('') : '<div style="padding: 16px; font-size: 13px; color: #5B6070;">今天没有同时满足 ② 和 ③ 的标的。</div>'}
+</div></div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;">
+<h3 style="margin: 0; font-size: 16px; font-weight: 700;">量化初判的层级</h3>
+<a href="table.html" style="font-size: 13px; font-weight: 600; text-decoration: none;">在数据表里按层级筛选 →</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+${tiers.map(([n, rule, act]) => `<div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+<span style="${tp(n)}">${R.tierLabel(n)} · ${D.rows.filter((r) => r.tier === n).length}</span>
+<div style="font-size: 12px; line-height: 1.6; color: #15171C;">${rule}</div>
+<div style="font-size: 12px; color: #5B6070; line-height: 1.5;">${act}</div></div>`).join('')}
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 24px; font-size: 12px; line-height: 1.7; color: #3F4656; border-top: 1px solid #EEECE6; padding-top: 12px;">
+<div><span style="font-weight: 700; color: #15171C;">① 质量</span>：毛利率 ≥40%、营业利润率 ≥20%、ROE ≥15%。可用项全部满足（至少 2 项可用）= 达标，满足一项以上 = 部分</div>
+<div><span style="font-weight: 700; color: #15171C;">② 估值</span>：PE 5 年分位 ≤10% = 达标，≤20% = 部分。PE = 复权价 ÷ SEC 首次披露的 TTM EPS</div>
+<div><span style="font-weight: 700; color: #15171C;">③ 恐慌</span>：回撤 ≤−25% 且 RSI&lt;35（周期 / 高波动股 RSI&lt;30）= 达标；回撤 ≤−20% = 部分</div>
+<div><span style="font-weight: 700; color: #15171C;">⑤ 赔率</span>：上行（PE 回到 5 年中位）÷ 下行（同类机会 120 日最大回撤的最差 25%：稳健 ${pc(D.downs.core)} · 高波动 ${pc(D.downs.hv)} · 周期 ${pc(D.downs.cyc)}）。≥2.5 = 达标，≥1.5 = 部分</div>
+<div><span style="font-weight: 700; color: #15171C;">⑥ 环境</span>：市场在定价衰退（2 年期半年跌超 0.5pp 且 Sahm ≥0.5）时，所有标的降一级</div>
+<div><span style="font-weight: 700; color: #15171C;">④ 利空</span>：不参与量化初判，留给定性研究；但“财报暴雷坑”会加警示标签。① 缺失的标的最高只到“候选”。已是候选的标的用放宽阈值判断是否维持（滞后带）</div>
+</div>
+</section>
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px;">
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; flex-direction: column; gap: 4px;"><h3 style="margin: 0; font-size: 16px; font-weight: 700;">观察名单：便宜了，等恐慌（${watch.length}）</h3>
+<div style="font-size: 12px; color: #5B6070;">② 达标、③ 未到位。提前研究好，恐慌来了直接出手</div></div>
+${watch.map((w) => listRow(w, ['触发条件', trigger(w)])).join('') || '<div style="font-size: 13px; color: #5B6070;">暂无</div>'}
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; flex-direction: column; gap: 4px;"><h3 style="margin: 0; font-size: 16px; font-weight: 700;">波段名单：被杀了，但不便宜（${swing.length}）</h3>
+<div style="font-size: 12px; color: #5B6070;">③ 达标、② 未达标。只适合短线反弹，不是错价机会</div></div>
+${swing.map((w) => listRow(w, ['说明', swingNote(w)])).join('') || '<div style="font-size: 13px; color: #5B6070;">暂无</div>'}
+</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+<h3 style="margin: 0; font-size: 16px; font-weight: 700;">一只股票的生命周期</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px;">
+<div style="border: 1px solid #C9CCD4; border-radius: 8px; padding: 10px 14px;">正常</div><div style="color: #5B6070;">→ 估值进地板 →</div>
+<div style="border: 1px solid #C9CCD4; border-radius: 8px; padding: 10px 14px; background: #FAFAF7;">观察</div><div style="color: #5B6070;">→ 回撤≥20% →</div>
+<div style="border: 1px solid #1F4FD1; border-radius: 8px; padding: 10px 14px; background: #E8EEFC; color: #1F3F9E; font-weight: 600;">候选 · 研究底稿</div><div style="color: #5B6070;">→ 定性研究 →</div>
+<div style="border: 2px solid #15171C; border-radius: 8px; padding: 10px 14px; font-weight: 700;">A 重仓 / B 小仓 / 观察 / 放弃</div><div style="color: #5B6070;">→</div>
+<div style="border: 1px solid #C9CCD4; border-radius: 8px; padding: 10px 14px;">决策日志 · 事后复盘</div>
+</div>
+</section>
+${D.log.length ? `<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;">
+<h3 style="margin: 0; font-size: 16px; font-weight: 700;">分级变化记录 · 前瞻检验样本</h3>
+${D.log.slice(0, 30).map((l) => `<a href="${R.dossier(l.ticker)}" style="text-decoration: none; color: inherit; display: grid; grid-template-columns: 100px 70px 1fr 90px 90px; gap: 10px; align-items: center; border-top: 1px solid #EEECE6; padding-top: 8px; font-size: 13px;">
+<span style="${MONO} color: #5B6070;">${l.date}</span><span style="${MONO} font-weight: 600;">${l.ticker}</span>
+<span><span style="${R.tierStyle(l.frm, 12, '1px 6px')}">${R.tierLabel(l.frm)}</span> → <span style="${R.tierStyle(l.to, 12, '1px 6px')}">${R.tierLabel(l.to)}</span></span>
+<span style="${MONO}">$${fx(l.px, 2)}</span><span style="${MONO}">赔率 ${fx(l.odds)}</span></a>`).join('')}
+</section>` : ''}
+${R.footer(D)}`;
+});
+</script>
+</body>
+</html>

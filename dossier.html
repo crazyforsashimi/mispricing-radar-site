@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错价机会雷达 · 研究底稿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#F6F5F1}a{color:#1F4FD1}a:hover{color:#163A9E}@media(max-width:700px){#app>div{padding:20px 14px 48px!important}}</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+R.page('', (main, D) => {
+  const { MONO, esc, fx, pc, pp, nz } = R;
+  const T = D.thresholds, M = D.macro;
+  const tk = (new URLSearchParams(location.search).get('t') || location.hash.slice(1) || '').toUpperCase();
+  const r = D.rows.find((x) => x.ticker === tk) || D.rows[0];
+  document.title = `${r.ticker} · 研究底稿 · 错价机会雷达`;
+
+  const st = (k) => {
+    const base = 'font-size: 12px; font-weight: 700; border-radius: 4px; padding: 3px 8px; white-space: nowrap;';
+    if (k === 'ok') return base + ' background: #E8EEFC; color: #1F3F9E;';
+    if (k === 'todo') return base + ' background: #FFFFFF; color: #3F4656; border: 2px dashed #5B6070;';
+    if (k === 'na') return base + ' background: #FFFFFF; color: #5B6070; border: 1px solid #C9CCD4;';
+    return base + ' background: #FCEFE3; color: #8A4307;';
+  };
+  const SK = { '达标': 'ok', '部分': 'warn', '未达标': 'warn', '缺失': 'na' };
+  const qv = { '毛利率': r.gross_margin, '营业利润率': r.op_margin, 'ROE': r.roe };
+  const own = nz(r.excess) && r.excess < -0.05;
+  const quant = [
+    { title: '① 值得押且死不了', state: r.quality, k: SK[r.quality], question: '优质生意？资产负债表扛得住最坏情况吗？',
+      rows: [['毛利率 TTM', D.groups.banks.includes(r.ticker) ? '银行不适用' : pc(r.gross_margin, 1)], ['营业利润率 TTM', D.groups.banks.includes(r.ticker) ? '银行不适用' : pc(r.op_margin, 1)],
+        ['ROE TTM', nz(r.roe) ? pc(r.roe, 1) : '不适用 / 缺失'], ['一次性收益', r.one_off ? '已按营业利润 × 85% 标准化' : '无'], ['净债务 / 营业利润', '◇ 待接入'], ['股本变化（回购 / 稀释）', '◇ 待接入']],
+      note: (r.quality_items.length ? r.quality_items.map((i) => `${i.k}${i.ok ? '达标' : '未达标'}`).join('、') + '。' : '') + '护城河和行业前景属于定性判断，见下方清单' },
+    { title: '② 预期极度悲观', state: r.v2, k: SK[r.v2], question: '价格里隐含的悲观程度是否离谱？',
+      rows: [['PE TTM', r.no_pe_reason || fx(r.pe)], ['PE 5 年分位', nz(r.pct) ? fx(r.pct) + '%' + (r.pct < 1 ? '（5 年最低）' : '') : '—'],
+        ['PE 5 年中位 / 10% 分位', `${fx(r.pe_med)} / ${fx(r.pe_p10)}`], ['TTM EPS', nz(r.eps) ? '$' + fx(r.eps, 2) : '—'], ['价格隐含增长率', '◇ 待接入'], ['社交媒体舆论', '◇ 待接入 X API']],
+      note: !nz(r.pe) ? (r.no_pe_reason || 'PE 不可用，估值维度无法判断') : r.pe < r.pe_p10 ? '当前 PE 已经低于自身历史 10% 分位，市场在按“出了大问题”定价'
+        : r.pct <= T.v_part ? '估值处于自身 5 年的低估区' : '估值不在地板区，不构成错价的前提' },
+    { title: '③ 恐慌已经发生', state: r.v3, k: SK[r.v3], question: '跌得深、跌得急、有没有投降迹象？',
+      rows: [['距 52 周高点', pp(r.dd)], ['近 20 日涨跌', pp(r.ret20, 1, true)], ['RSI(14)', `${fx(r.rsi)}（阈值 ${r.cyc ? T.rsi_cyc : T.rsi_core}）`], ['距 200 日均线', pp(r.ma200, 1, true)], ['财报暴雷坑', r.landmine ? '⚠️ ' + r.landmine : '无']],
+      note: r.v3 === '达标' ? '回撤和超卖同时到位，恐慌已经发生' : r.dd <= T.dd_part ? `回撤够深，但${r.dd > T.dd_ok ? `未到 ${T.dd_ok}%` : `RSI 未到 ${r.cyc ? T.rsi_cyc : T.rsi_core}`}` : '回撤不深，恐慌尚未发生' },
+    { title: '④ 下跌归因（数据证据）', state: '待研究', k: 'todo', question: '是被大盘拖累，还是自己出了问题？',
+      rows: [['近 60 日个股涨跌', pc(r.ret60, 1, true)], ['同期 SPY', pc(r.spy60, 1, true)], ['Beta（1 年）', fx(r.beta, 2)], ['超额（扣除大盘）', pc(r.excess, 1, true)], ['营收增速 / 毛利率趋势', '◇ 定性研究']],
+      note: own ? '大盘和它走势背离 → 是个股独立事件。必须研究清楚“市场在担心什么”，这是错价还是真问题的分水岭' : '下跌主要跟随大盘，个股独立利空不明显' }
+  ];
+
+  // 图表：PE 区间 + 股价与恐慌线
+  const H = D.hist[r.ticker];
+  const chart = (id, title, sub, series, fmt) => {
+    const W = 1000, Hh = 240, m = { l: 48, r: 86, t: 12, b: 26 }, n = H.d.length;
+    const all = series.flatMap((s) => s.v.filter(nz));
+    if (!all.length) return '';
+    let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+    const raw = (hi - lo) / 4, p10 = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p10, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p10;
+    const x = (i) => m.l + i / (n - 1) * (W - m.l - m.r), y = (v) => m.t + (hi - v) / (hi - lo) * (Hh - m.t - m.b);
+    let g = '';
+    for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#EEECE6"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#5B6070">${t >= 1000 ? Math.round(t).toLocaleString() : +t.toFixed(2)}</text>`;
+    let ly = '';
+    H.d.forEach((d, i) => { const yy = d.slice(0, 4); if (i > 0 && yy !== H.d[i - 1].slice(0, 4)) g += `<text x="${x(i)}" y="${Hh - 6}" text-anchor="middle" font-size="11" fill="#5B6070">${yy}</text>`; });
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Hh - m.b}" y2="${Hh - m.b}" stroke="#E3E1DA"/>`;
+    [...series].reverse().forEach((s) => {
+      let d = '', pen = false; s.v.forEach((v, i) => { if (nz(v)) { d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; } else pen = false; });
+      g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash ? 1.5 : 2}" stroke-dasharray="${s.dash ? '5 4' : ''}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+    const ends = series.map((s) => { let i = s.v.length - 1; while (i >= 0 && !nz(s.v[i])) i--; return i < 0 ? null : { s, yy: y(s.v[i]) }; }).filter(Boolean).sort((a, b) => a.yy - b.yy);
+    for (let k = 1; k < ends.length; k++) if (ends[k].yy - ends[k - 1].yy < 13) ends[k].yy = ends[k - 1].yy + 13;
+    ends.forEach((e) => { g += `<text x="${W - m.r + 6}" y="${e.yy + 4}" font-size="11" fill="#3F4656">${e.s.name}</text>`; });
+    window['geo_' + id] = { left: m.l, right: W - m.r, top: m.t, bottom: Hh - m.b, x, y, series, fmt };
+    return `<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;"><span style="font-size: 14px; font-weight: 700;">${title}</span>
+<span style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #3F4656;">${series.map((s) => `<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="display: inline-block; width: 16px; border-top: 2px ${s.dash ? 'dashed' : 'solid'} ${s.color};"></span>${s.name}</span>`).join('')}</span></div>
+<div id="${id}"><svg viewBox="0 0 ${W} ${Hh}" style="width: 100%; height: auto; display: block;" role="img" aria-label="${esc(title)}">${g}</svg></div>
+<div style="font-size: 12px; color: #5B6070;">${sub}</div></div>`;
+  };
+  const hasPE = H && H.pe.some(nz);
+  const charts = (hasPE ? chart('c_pe', 'PE 与 5 年估值区间 · 周度', 'PE 跌破 10 分位线 = 处于自身 5 年估值的最低 10%；中位线是赔率里“上行”的目标', [
+    { name: 'PE', v: H.pe, color: '#1F4FD1' }, { name: '5 年中位', v: H.med, color: '#8A8F9C', dash: 1 },
+    { name: '20 分位', v: H.p20, color: '#00A888', dash: 1 }, { name: '10 分位', v: H.p10, color: '#C8650F', dash: 1 }], (v) => v.toFixed(1)) : '') +
+    chart('c_px', '股价与恐慌线 · 周度', `收盘价跌破“高点 −25%”线 = ③ 恐慌的回撤条件达标`, [
+      { name: '收盘', v: H.px, color: '#1F4FD1' }, { name: '52 周高点', v: H.hi, color: '#8A8F9C', dash: 1 },
+      { name: '高点 −25%', v: H.hi.map((v) => nz(v) ? v * 0.75 : null), color: '#C8650F', dash: 1 }], (v) => '$' + v.toFixed(2));
+
+  const upPx = nz(r.eps) && nz(r.pe_med) ? r.eps * r.pe_med : null, dnPx = nz(r.down) ? r.px * (1 + r.down) : null;
+  const qual = [
+    ['④ 利空的本质', ['下跌的直接原因是什么？列出时间线（新闻、财报、指引、竞品）', '利空属于哪一类：一次性事件 / 周期性 / 结构性（被颠覆）？', '营收、毛利、现金流真的变坏了吗，还是只是叙事吓人？', '这件事能研究清楚吗？我比市场多知道什么？']],
+    ['① 护城河与生存', ['五年后这门生意还在吗？护城河是否被这次利空削弱？', '最坏情况下，资产负债表会不会逼它融资、砍分红或停止回购？', '公司在回购吗？内部人在买吗？']],
+    ['⑤ 最坏情况与催化剂', ['如果最坏的担忧成真，合理价格是多少？（覆盖上面的压力情景）', '有没有一个时间点会揭晓答案？下次财报、产品发布、监管结论？', '抄底是否已经成为共识？（如果人人都在喊便宜，就不是错价）']],
+    ['反面证据 · 事前验尸', ['假设一年后这笔交易亏了 30%，最可能的原因是什么？', '历史上有没有同类公司“看起来便宜但一路跌”的先例？', '我的判断里，哪一条最依赖直觉、最缺证据？']]
+  ];
+  const sel = `<select id="pick" style="font: inherit; font-size: 13px; border: 1px solid #C9CCD4; border-radius: 8px; padding: 6px 10px; background: #FFFFFF;">${[...D.rows].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((x) => `<option value="${x.ticker}"${x.ticker === r.ticker ? ' selected' : ''}>${x.ticker} · ${esc(x.tier)}</option>`).join('')}</select>`;
+
+  main.innerHTML = `${R.nav('')}
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px;"><a href="funnel.html" style="text-decoration: none; font-weight: 600;">← 返回筛选漏斗</a><label style="display: inline-flex; gap: 8px; align-items: center; color: #5B6070;">切换标的 ${sel}</label></div>
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #15171C; padding-bottom: 18px;">
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="font-size: 12px; letter-spacing: 0.12em; color: #5B6070; font-weight: 600;">研究底稿 · 量化部分自动生成，定性部分由研究填写</div>
+<div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;">
+<h1 style="margin: 0; ${MONO} font-size: 40px; font-weight: 600;">${r.ticker}</h1>
+<span style="font-size: 18px; color: #3F4656;">${esc(r.name)} · ${r.type} · ${esc(r.sector)}</span>
+</div></div>
+<div style="display: flex; gap: 28px; flex-wrap: wrap;">
+<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 12px; color: #5B6070;">收盘价</span><span style="${MONO} font-size: 22px; font-weight: 600;">$${fx(r.px, 2)}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 12px; color: #5B6070;">日期</span><span style="${MONO} font-size: 22px; font-weight: 600;">${D.asof}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 12px; color: #5B6070;">量化初判</span><span style="${R.tierStyle(r.tier, 16, '4px 10px').replace('border-radius: 4px', 'border-radius: 6px')}">${R.tierLabel(r.tier)}</span></div>
+</div></header>
+${r.landmine ? `<div style="background: #FCEFE3; border: 1px solid #F0C9A3; color: #6B3608; border-radius: 8px; padding: 12px 16px; font-size: 13px; line-height: 1.6;">⚠️ 财报暴雷坑：${esc(r.landmine)}。这次下跌可能是基本面变化，不只是情绪。先研究财报和指引，再看估值。</div>` : ''}
+${r.held ? `<div style="background: #ECEDF1; color: #3F4656; border-radius: 8px; padding: 10px 16px; font-size: 13px;">滞后带维持：按原阈值今天为 ${r.strict}。</div>` : ''}
+${R.trial(D)}
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px;">
+${quant.map((q) => `<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><h2 style="margin: 0; font-size: 16px; font-weight: 700;">${q.title}</h2><span style="${st(q.k)}">${q.state}</span></div>
+<div style="font-size: 12px; color: #5B6070;">${q.question}</div>
+<div style="display: flex; flex-direction: column; gap: 0;">
+${q.rows.map(([k, v]) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #EEECE6; font-size: 13px;"><span style="color: #3F4656;">${k}</span><span style="${MONO} font-weight: 500; text-align: right;">${esc(R.minus(v))}</span></div>`).join('')}
+</div>
+<div style="font-size: 12px; color: #15171C; background: #FAFAF7; border-radius: 6px; padding: 8px 10px; line-height: 1.6;">${esc(q.note)}</div>
+</div>`).join('')}
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 22px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">估值与价格走势</h2><span style="font-size: 12px; color: #5B6070;">近 5 年周线 · 悬停查看数值</span></div>
+${charts}
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">新闻与叙事</h2><span style="font-size: 12px; color: #5B6070;">用途：帮助研究“市场在担心什么”，不参与打分</span></div>
+<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+<span style="font-size: 13px; font-weight: 700;">利空主题与叙事时间线 · 定性研究时补充</span>
+<span style="font-size: 12px; color: #5B6070;">对我说“研究 ${r.ticker}”，我会清洗新闻、归类利空主题、整理时间线</span></div>
+<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+<span style="font-size: 13px; font-weight: 700;">社交媒体舆论 · ◇ 待接入 X API</span>
+<span style="font-size: 12px; color: #5B6070;">新闻情绪回测没有预测力（全池回测，负面占比最高的一组反而最差），舆论观察留待接入 X 后再设计</span></div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">⑤ 赔率与下注方式</h2>
+<span style="font-size: 12px; color: #5B6070;">粗算假设：上行 = PE 回到 5 年中位；下行 = 同类机会入场后 120 日最大回撤的最差 25%</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+<div style="border: 1px solid #C3D2F7; background: #E8EEFC; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 12px; color: #1F3F9E;">上行目标</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #1F3F9E;">${nz(upPx) ? '$' + Math.round(upPx).toLocaleString() + ' · ' + pc(r.up, 0, true) : '—'}</span>
+<span style="font-size: 12px; color: #1F3F9E;">${nz(r.eps) ? `EPS ${fx(r.eps, 2)} × 中位 PE ${fx(r.pe_med)}` : r.no_pe_reason || '无法计算'}</span></div>
+<div style="border: 1px solid #F0C9A3; background: #FCEFE3; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 12px; color: #8A4307;">压力情景</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #8A4307;">${nz(dnPx) ? '$' + Math.round(dnPx).toLocaleString() + ' · ' + pc(r.down) : '—'}</span>
+<span style="font-size: 12px; color: #8A4307;">${r.type}类同类机会 120 日最大回撤的最差 25%</span></div>
+<div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 12px; color: #5B6070;">赔率（粗算）</span><span style="${MONO} font-size: 24px; font-weight: 600;">${nz(r.odds) ? fx(r.odds) + ' : 1' : '—'}</span>
+<span style="font-size: 12px; color: #5B6070;">${r.odds >= 5 ? '超过 5 多半偏乐观：5 年中位可能含回不去的高估值期。' : ''}研究填写的“最坏情况估值”会覆盖压力情景</span></div>
+<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 12px; color: #3F4656;">期权贵不贵</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #5B6070;">◇ 研究时查询</span>
+<span style="font-size: 12px; color: #3F4656;">对比 LEAP 隐含波动率和过去一年实际波动：期权偏贵 → 倾向正股</span></div>
+</div></section>
+<section style="background: #FFFFFF; border: 2px dashed #5B6070; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; flex-direction: column; gap: 4px;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">定性研究清单</h2>
+<span style="font-size: 13px; color: #5B6070;">由研究 Skill 引导完成：每题给出结论和证据来源。量化数据只是证据，最终判断在这里</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px;">
+${qual.map(([t, items]) => `<div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;"><div style="font-size: 14px; font-weight: 700;">${t}</div>
+${items.map((q) => `<div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #EEECE6; padding-top: 8px;"><div style="font-size: 13px; line-height: 1.5;">${q}</div>
+<div style="font-size: 12px; color: #5B6070; background: #F6F5F1; border-radius: 4px; padding: 6px 8px;">结论：［研究填写］　证据：［链接 / 文件］</div></div>`).join('')}</div>`).join('')}
+</div></section>
+<section style="background: #15171C; color: #F6F5F1; border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">最终判断</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 10px;">${['A · 重仓出击', 'B · 小仓 / 波段', '观察', '放弃'].map((x) => `<div style="border: 1px solid #5B6070; border-radius: 8px; padding: 10px 16px; font-weight: 700;">${x}</div>`).join('')}</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; font-size: 13px;">
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">核心论点（一句话：市场错在哪）</span><span>［研究填写］</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">下注方式</span><span>正股 / LEAP / 价差：［研究填写］</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">分批计划</span><span>首笔 ［ ］ · 预留二次探底 ［ ］</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">论点失效条件（什么情况证明我错了）</span><span>［研究填写］</span></div>
+</div></section>
+${R.footer(D)}`;
+
+  document.getElementById('pick').onchange = (e) => { location.href = R.dossier(e.target.value); };
+  ['c_pe', 'c_px'].forEach((id) => {
+    const host = document.getElementById(id), geo = window['geo_' + id];
+    if (!host || !geo) return;
+    R.attachHover(host.querySelector('svg'), host, H.d, geo.series.map((s) => ({ ...s, fmt: geo.fmt })), geo);
+  });
+});
+</script>
+</body>
+</html>
