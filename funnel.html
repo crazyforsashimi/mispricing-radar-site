@@ -139,7 +139,7 @@ ${dim(SK[c.quality], qText(c))}${dim(SK[c.v2], `PE ${fx(c.pe)}\n5 年分位 ${fx
 <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; justify-content: center;">
 <div style="${vs(c.tier)}">${R.tierLabel(c.tier)}</div>
 <div style="font-size: 12px; color: #5B6070; line-height: 1.5;">${esc(R.minus(why(c)))}</div>
-<a href="${R.dossier(c.ticker)}" style="font-size: 13px; font-weight: 600; text-decoration: none;">打开研究底稿 →</a>
+<a href="${R.dossier(c.ticker)}" style="font-size: 13px; font-weight: 600; text-decoration: none;">${(D.research || []).includes(c.ticker) ? "✓ 已研究 · 打开研究底稿 →" : "打开研究底稿 →"}</a>
 </div></div>`).join('') : '<div style="padding: 16px; font-size: 13px; color: #5B6070;">今天没有同时满足 ② 和 ③ 的标的。</div>'}
 </div></div>
 </section>

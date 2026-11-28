@@ -13,6 +13,11 @@
 <div id="app"></div>
 <script>
 R.page('', (main, D) => {
+  const t0 = (new URLSearchParams(location.search).get('t') || location.hash.slice(1) || '').toUpperCase();
+  if ((D.research || []).includes(t0)) fetch(`research/${t0}.json?${D.generated}`).then((r) => r.json()).then((RS) => draw(main, D, RS)).catch(() => draw(main, D, null));
+  else draw(main, D, null);
+});
+function draw(main, D, RS) {
   const { MONO, esc, fx, pc, pp, nz } = R;
   const T = D.thresholds, M = D.macro;
   const tk = (new URLSearchParams(location.search).get('t') || location.hash.slice(1) || '').toUpperCase();
@@ -92,6 +97,38 @@ R.page('', (main, D) => {
   ];
   const sel = `<select id="pick" style="font: inherit; font-size: 13px; border: 1px solid #C9CCD4; border-radius: 8px; padding: 6px 10px; background: #FFFFFF;">${[...D.rows].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((x) => `<option value="${x.ticker}"${x.ticker === r.ticker ? ' selected' : ''}>${x.ticker} · ${esc(x.tier)}</option>`).join('')}</select>`;
 
+  const tagS = (k) => 'font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; ' + (k === '公司' ? 'background: #FCEFE3; color: #8A4307;' : k === '宏观' ? 'background: #F1F0EB; color: #3F4656;' : 'background: #E8EEFC; color: #1F3F9E;');
+  const summaryHtml = RS ? `<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-left: 4px solid #1F4FD1; border-radius: 10px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">研究摘要</h2><span style="font-size: 12px; color: #5B6070;">${esc(RS.author)} · ${RS.date} · 研究时价格 $${fx(RS.price, 2)}</span></div>
+<div style="font-size: 14px; line-height: 1.8;">${esc(RS.summary)}</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px;">
+<div style="display: flex; flex-direction: column;">${(RS.fundamentals || []).map((f) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid #EEECE6; font-size: 13px;"><span style="color: #3F4656;">${esc(f.k)}</span><span style="${MONO} text-align: right;">${esc(f.v)}</span></div>`).join('')}</div>
+<div style="display: flex; flex-direction: column; gap: 8px;">${(RS.adjustments || []).map((a) => `<div style="background: #FCEFE3; border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.6; color: #6B3608;"><b>${esc(a.k)}：${esc(a.v)}</b><br>${esc(a.note)}</div>`).join('')}</div>
+</div>
+<div style="font-size: 11px; color: #5B6070;">${esc(RS.disclaimer)}</div></section>` : '';
+  const tmax = RS ? Math.max(...RS.themes.map((t) => t.n)) : 1;
+  const newsHtml = RS ? `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 16px;">
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline;"><span style="font-size: 14px; font-weight: 700;">利空主题 · 负面新闻条数</span><span style="font-size: 11px; color: #5B6070;">半量化：关键词归类，需研究确认</span></div>
+${RS.themes.map((t) => `<div style="display: grid; grid-template-columns: 170px 1fr 28px; align-items: center; gap: 10px; font-size: 13px;"><span>${esc(t.k)}</span><div style="background: #F1F0EB; border-radius: 4px; height: 12px;"><div style="height: 12px; border-radius: 4px; background: #B4570A; width: ${(t.n / tmax * 100).toFixed(0)}%;"></div></div><span style="${MONO} text-align: right;">${t.n}</span></div>`).join('')}
+<div style="font-size: 12px; color: #5B6070; line-height: 1.6;">${esc(RS.themes_note)}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 0;"><div style="font-size: 14px; font-weight: 700; padding-bottom: 8px;">叙事时间线</div>
+${RS.timeline.map((e) => `<div style="display: grid; grid-template-columns: 82px 60px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid #EEECE6; font-size: 13px; align-items: baseline;"><span style="${MONO} color: #5B6070;">${esc(e.d)}</span><span style="${MONO} font-weight: 600; text-align: right;">${esc(e.r)}</span><span style="line-height: 1.5;">${esc(e.t)} <span style="${tagS(e.tag)}">${esc(e.tag)}</span></span></div>`).join('')}
+</div></div>` : `<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+<span style="font-size: 13px; font-weight: 700;">利空主题与叙事时间线 · 定性研究时补充</span>
+<span style="font-size: 12px; color: #5B6070;">对我说“研究 ${r.ticker}”，我会清洗新闻、归类利空主题、整理时间线</span></div>`;
+  const O = RS && RS.options;
+  const optHtml = O ? `<div style="border: 2px solid #B4570A; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 12px; color: #8A4307;">期权贵不贵</span><span style="${MONO} font-size: 24px; font-weight: 600;">IV ${pc(O.iv)} vs ${pc(O.rv)}</span>
+<span style="font-size: 12px; color: #3F4656;">${esc(O.contract)}，收盘 $${fx(O.price, 2)}，成交 ${O.volume} 张。${esc(O.verdict)}</span></div>` : `<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 12px; color: #3F4656;">期权贵不贵</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #5B6070;">◇ 研究时查询</span>
+<span style="font-size: 12px; color: #3F4656;">对比 LEAP 隐含波动率和过去一年实际波动：期权偏贵 → 倾向正股</span></div>`;
+  const scenHtml = RS ? `<div style="display: flex; flex-direction: column; gap: 8px;"><div style="font-size: 14px; font-weight: 700;">研究版情景（覆盖上面的粗算）</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">${RS.scenarios.map((x) => { const up = x.ret >= 0; return `<div style="border: 1px solid ${up ? '#C3D2F7' : '#F0C9A3'}; background: ${up ? '#E8EEFC' : '#FCEFE3'}; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 12px; color: ${up ? '#1F3F9E' : '#8A4307'};">${esc(x.name)}</span><span style="${MONO} font-size: 22px; font-weight: 600; color: ${up ? '#1F3F9E' : '#8A4307'};">$${x.px} · ${pc(x.ret, 0, true)}</span><span style="font-size: 12px; color: #3F4656;">${esc(x.basis)}</span></div>`; }).join('')}</div>
+<div style="font-size: 13px; font-weight: 600;">${esc(RS.odds_note)}</div></div>` : '';
+  const ans = (t, i) => { const a = RS && RS.qual && RS.qual[t] && RS.qual[t][i]; return a ? `<div style="font-size: 13px; color: #15171C; background: #F6F5F1; border-radius: 4px; padding: 8px 10px; line-height: 1.6;">${esc(a.a)}<div style="font-size: 11px; color: #5B6070; margin-top: 4px;">来源：${esc(a.src)}</div></div>` : `<div style="font-size: 12px; color: #5B6070; background: #F6F5F1; border-radius: 4px; padding: 6px 8px;">结论：［研究填写］　证据：［链接 / 文件］</div>`; };
+  const V = RS && RS.verdict;
   main.innerHTML = `${R.nav('')}
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px;"><a href="funnel.html" style="text-decoration: none; font-weight: 600;">← 返回筛选漏斗</a><label style="display: inline-flex; gap: 8px; align-items: center; color: #5B6070;">切换标的 ${sel}</label></div>
 <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #15171C; padding-bottom: 18px;">
@@ -119,15 +156,14 @@ ${q.rows.map(([k, v]) => `<div style="display: flex; justify-content: space-betw
 <div style="font-size: 12px; color: #15171C; background: #FAFAF7; border-radius: 6px; padding: 8px 10px; line-height: 1.6;">${esc(q.note)}</div>
 </div>`).join('')}
 </section>
+${summaryHtml}
 <section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 22px;">
 <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">估值与价格走势</h2><span style="font-size: 12px; color: #5B6070;">近 5 年周线 · 悬停查看数值</span></div>
 ${charts}
 </section>
 <section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
 <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">新闻与叙事</h2><span style="font-size: 12px; color: #5B6070;">用途：帮助研究“市场在担心什么”，不参与打分</span></div>
-<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
-<span style="font-size: 13px; font-weight: 700;">利空主题与叙事时间线 · 定性研究时补充</span>
-<span style="font-size: 12px; color: #5B6070;">对我说“研究 ${r.ticker}”，我会清洗新闻、归类利空主题、整理时间线</span></div>
+${newsHtml}
 <div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
 <span style="font-size: 13px; font-weight: 700;">社交媒体舆论 · ◇ 待接入 X API</span>
 <span style="font-size: 12px; color: #5B6070;">新闻情绪回测没有预测力（全池回测，负面占比最高的一组反而最差），舆论观察留待接入 X 后再设计</span></div>
@@ -145,26 +181,24 @@ ${charts}
 <div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #5B6070;">赔率（粗算）</span><span style="${MONO} font-size: 24px; font-weight: 600;">${nz(r.odds) ? fx(r.odds) + ' : 1' : '—'}</span>
 <span style="font-size: 12px; color: #5B6070;">${r.odds >= 5 ? '超过 5 多半偏乐观：5 年中位可能含回不去的高估值期。' : ''}研究填写的“最坏情况估值”会覆盖压力情景</span></div>
-<div style="border: 2px dashed #5B6070; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
-<span style="font-size: 12px; color: #3F4656;">期权贵不贵</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #5B6070;">◇ 研究时查询</span>
-<span style="font-size: 12px; color: #3F4656;">对比 LEAP 隐含波动率和过去一年实际波动：期权偏贵 → 倾向正股</span></div>
-</div></section>
-<section style="background: #FFFFFF; border: 2px dashed #5B6070; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+${optHtml}
+</div>${scenHtml}</section>
+<section style="background: #FFFFFF; border: 2px ${RS ? 'solid #E3E1DA' : 'dashed #5B6070'}; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
 <div style="display: flex; flex-direction: column; gap: 4px;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">定性研究清单</h2>
 <span style="font-size: 13px; color: #5B6070;">由研究 Skill 引导完成：每题给出结论和证据来源。量化数据只是证据，最终判断在这里</span></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px;">
 ${qual.map(([t, items]) => `<div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;"><div style="font-size: 14px; font-weight: 700;">${t}</div>
-${items.map((q) => `<div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #EEECE6; padding-top: 8px;"><div style="font-size: 13px; line-height: 1.5;">${q}</div>
-<div style="font-size: 12px; color: #5B6070; background: #F6F5F1; border-radius: 4px; padding: 6px 8px;">结论：［研究填写］　证据：［链接 / 文件］</div></div>`).join('')}</div>`).join('')}
+${items.map((q, i) => `<div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #EEECE6; padding-top: 8px;"><div style="font-size: 13px; line-height: 1.5;">${q}</div>
+${ans(t, i)}</div>`).join('')}</div>`).join('')}
 </div></section>
 <section style="background: #15171C; color: #F6F5F1; border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px;">
 <h2 style="margin: 0; font-size: 18px; font-weight: 700;">最终判断</h2>
-<div style="display: flex; flex-wrap: wrap; gap: 10px;">${['A · 重仓出击', 'B · 小仓 / 波段', '观察', '放弃'].map((x) => `<div style="border: 1px solid #5B6070; border-radius: 8px; padding: 10px 16px; font-weight: 700;">${x}</div>`).join('')}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px;">${['A · 重仓出击', 'B · 小仓 / 波段', '观察', '放弃'].map((x) => `<div style="border: ${V && V.choice === x ? '2px solid #9DB5F5; background: #1F4FD1; color: #FFFFFF' : '1px solid #5B6070'}; border-radius: 8px; padding: 10px 16px; font-weight: 700;">${x}${V && V.choice === x ? ' ✓' : ''}</div>`).join('')}</div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; font-size: 13px;">
-<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">核心论点（一句话：市场错在哪）</span><span>［研究填写］</span></div>
-<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">下注方式</span><span>正股 / LEAP / 价差：［研究填写］</span></div>
-<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">分批计划</span><span>首笔 ［ ］ · 预留二次探底 ［ ］</span></div>
-<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">论点失效条件（什么情况证明我错了）</span><span>［研究填写］</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">核心论点（一句话：市场错在哪）</span><span>${V ? esc(V.thesis) : '［研究填写］'}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">下注方式</span><span>${V ? esc(V.bet) : '正股 / LEAP / 价差：［研究填写］'}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">分批计划</span><span>${V ? esc(V.plan) : '首笔 ［ ］ · 预留二次探底 ［ ］'}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px;"><span style="color: #A9AEBA;">论点失效条件（什么情况证明我错了）</span><span>${V ? esc(V.invalidation) : '［研究填写］'}</span></div>
 </div></section>
 ${R.footer(D)}`;
 
@@ -174,7 +208,7 @@ ${R.footer(D)}`;
     if (!host || !geo) return;
     R.attachHover(host.querySelector('svg'), host, H.d, geo.series.map((s) => ({ ...s, fmt: geo.fmt })), geo);
   });
-});
+}
 </script>
 </body>
 </html>
