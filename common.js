@@ -194,10 +194,12 @@ ${mode}
           o.pct = w.filter((x) => x < o.pe).length / w.length * 100 + w.filter((x) => x === o.pe).length / w.length * 50;
           const s = w.slice().sort((x, y) => x - y), m = s.length;
           o.pe_med = m % 2 ? s[(m - 1) / 2] : (s[m / 2 - 1] + s[m / 2]) / 2;
-        } else { o.pct = null; o.pe_med = null; }
-        o.up = nz(o.pe_med) ? o.pe_med / o.pe - 1 : null;
+          const pos = (m - 1) * (T.up_q ?? 0.5), lo = Math.floor(pos);
+          o.pe_tgt = s[lo] + (s[Math.min(lo + 1, m - 1)] - s[lo]) * (pos - lo);
+        } else { o.pct = null; o.pe_med = null; o.pe_tgt = null; }
+        o.up = nz(o.pe_tgt) ? o.pe_tgt / o.pe - 1 : null;
         o.odds = nz(o.up) ? o.up / -r.down : null;
-      } else { o.pe = r.pe; o.pct = r.pct; o.pe_med = r.pe_med; o.up = r.up; o.odds = r.odds; }
+      } else { o.pe = r.pe; o.pct = r.pct; o.pe_med = r.pe_med; o.pe_tgt = r.pe_tgt; o.up = r.up; o.odds = r.odds; }
       const row = { ...r, ...o };
       const strict = rawTier(row, r.cyc, r.quality, T, false);
       const official = r.tier;   // 收盘时的正式分级 = 滞后带的“上一档”

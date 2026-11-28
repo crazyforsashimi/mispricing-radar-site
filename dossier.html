@@ -41,7 +41,7 @@ function draw(main, D, RS) {
       note: (r.quality_items.length ? r.quality_items.map((i) => `${i.k}${i.ok ? '达标' : '未达标'}`).join('、') + '。' : '') + '护城河和行业前景属于定性判断，见下方清单' },
     { title: '② 预期极度悲观', state: r.v2, k: SK[r.v2], question: '价格里隐含的悲观程度是否离谱？',
       rows: [['PE TTM', r.no_pe_reason || fx(r.pe)], ['PE 5 年分位', nz(r.pct) ? fx(r.pct) + '%' + (r.pct < 1 ? '（5 年最低）' : '') : '—'],
-        ['PE 5 年中位 / 10% 分位', `${fx(r.pe_med)} / ${fx(r.pe_p10)}`], ['TTM EPS', nz(r.eps) ? '$' + fx(r.eps, 2) : '—'], ['价格隐含增长率', '◇ 待接入'], ['社交媒体舆论', '◇ 待接入 X API']],
+        ['PE 5 年中位 / 25% / 10% 分位', `${fx(r.pe_med)} / ${fx(r.pe_tgt)} / ${fx(r.pe_p10)}`], ['TTM EPS', nz(r.eps) ? '$' + fx(r.eps, 2) : '—'], ['价格隐含增长率', '◇ 待接入'], ['社交媒体舆论', '◇ 待接入 X API']],
       note: !nz(r.pe) ? (r.no_pe_reason || 'PE 不可用，估值维度无法判断') : r.pe < r.pe_p10 ? '当前 PE 已经低于自身历史 10% 分位，市场在按“出了大问题”定价'
         : r.pct <= T.v_part ? '估值处于自身 5 年的低估区' : '估值不在地板区，不构成错价的前提' },
     { title: '③ 恐慌已经发生', state: r.v3, k: SK[r.v3], question: '跌得深、跌得急、有没有投降迹象？',
@@ -81,9 +81,9 @@ function draw(main, D, RS) {
 <div style="font-size: 12px; color: #5B6070;">${sub}</div></div>`;
   };
   const hasPE = H && H.pe.some(nz);
-  const charts = (hasPE ? chart('c_pe', 'PE 与 5 年估值区间 · 周度', 'PE 跌破 10 分位线 = 处于自身 5 年估值的最低 10%；中位线是赔率里“上行”的目标', [
+  const charts = (hasPE ? chart('c_pe', 'PE 与 5 年估值区间 · 周度', 'PE 跌破 10 分位线 = 处于自身 5 年估值的最低 10%；25 分位线是赔率里“上行”的目标', [
     { name: 'PE', v: H.pe, color: '#1F4FD1' }, { name: '5 年中位', v: H.med, color: '#8A8F9C', dash: 1 },
-    { name: '20 分位', v: H.p20, color: '#00A888', dash: 1 }, { name: '10 分位', v: H.p10, color: '#C8650F', dash: 1 }], (v) => v.toFixed(1)) : '') +
+    { name: '25 分位 · 上行目标', v: H.p25, color: '#00A888', dash: 1 }, { name: '10 分位', v: H.p10, color: '#C8650F', dash: 1 }], (v) => v.toFixed(1)) : '') +
     chart('c_px', '股价与恐慌线 · 周度', `收盘价跌破“高点 −25%”线 = ③ 恐慌的回撤条件达标`, [
       { name: '收盘', v: H.px, color: '#1F4FD1' }, { name: '52 周高点', v: H.hi, color: '#8A8F9C', dash: 1 },
       { name: '高点 −25%', v: H.hi.map((v) => nz(v) ? v * 0.75 : null), color: '#C8650F', dash: 1 }], (v) => '$' + v.toFixed(2));
@@ -170,17 +170,17 @@ ${newsHtml}
 </section>
 <section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
 <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">⑤ 赔率与下注方式</h2>
-<span style="font-size: 12px; color: #5B6070;">粗算假设：上行 = PE 回到 5 年中位；下行 = 同类机会入场后 120 日最大回撤的最差 25%</span></div>
+<span style="font-size: 12px; color: #5B6070;">粗算假设：上行 = PE 回到 5 年 25% 分位；下行 = 同类机会入场后 120 日最大回撤的最差 25%</span></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
 <div style="border: 1px solid #C3D2F7; background: #E8EEFC; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #1F3F9E;">上行目标</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #1F3F9E;">${nz(upPx) ? '$' + Math.round(upPx).toLocaleString() + ' · ' + pc(r.up, 0, true) : '—'}</span>
-<span style="font-size: 12px; color: #1F3F9E;">${nz(r.eps) ? `EPS ${fx(r.eps, 2)} × 中位 PE ${fx(r.pe_med)}` : r.no_pe_reason || '无法计算'}</span></div>
+<span style="font-size: 12px; color: #1F3F9E;">${nz(r.eps) ? `EPS ${fx(r.eps, 2)} × 5 年 25% 分位 PE ${fx(r.pe_tgt)}` : r.no_pe_reason || '无法计算'}</span></div>
 <div style="border: 1px solid #F0C9A3; background: #FCEFE3; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #8A4307;">压力情景</span><span style="${MONO} font-size: 24px; font-weight: 600; color: #8A4307;">${nz(dnPx) ? '$' + Math.round(dnPx).toLocaleString() + ' · ' + pc(r.down) : '—'}</span>
 <span style="font-size: 12px; color: #8A4307;">${r.type}类同类机会 120 日最大回撤的最差 25%</span></div>
 <div style="border: 1px solid #E3E1DA; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; color: #5B6070;">赔率（粗算）</span><span style="${MONO} font-size: 24px; font-weight: 600;">${nz(r.odds) ? fx(r.odds) + ' : 1' : '—'}</span>
-<span style="font-size: 12px; color: #5B6070;">${r.odds >= 5 ? '超过 5 多半偏乐观：5 年中位可能含回不去的高估值期。' : ''}研究填写的“最坏情况估值”会覆盖压力情景</span></div>
+<span style="font-size: 12px; color: #5B6070;">${r.odds >= 5 ? '赔率偏高时要警惕价值陷阱：PE 远低于自身历史，可能是盈利前景真的变了。' : ''}研究填写的“最坏情况估值”会覆盖压力情景</span></div>
 ${optHtml}
 </div>${scenHtml}</section>
 <section style="background: #FFFFFF; border: 2px ${RS ? 'solid #E3E1DA' : 'dashed #5B6070'}; border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">

@@ -48,7 +48,7 @@ R.page('funnel.html', (main, D) => {
     else s += '\n利空性质 ◇ 定性研究';
     return s;
   };
-  const oText = (r) => `${pc(r.up, 0, true)} / ${pc(r.down)}\n赔率 ${fx(r.odds)}` + (r.odds >= 5 ? '\n可能偏乐观（中位含高估值期）' : '');
+  const oText = (r) => `${pc(r.up, 0, true)} / ${pc(r.down)}\n赔率 ${fx(r.odds)}` + (r.odds >= 5 ? '\n赔率偏高，警惕价值陷阱' : '');
   const why = (r) => {
     const pre = r.landmine ? '⚠️ 刚经历财报暴跌，先确认是不是基本面变了。' : '';
     if (r.tier === '强候选') return pre + '估值、恐慌、质量、赔率全部达标。关键在 ④：市场在担心什么，是错价还是真问题？';
@@ -60,7 +60,7 @@ R.page('funnel.html', (main, D) => {
       if (r.v5 !== '达标') miss.push(`赔率 ${fx(r.odds)} 未到 ${T.o_ok}`);
       return pre + (miss.length ? '未到强候选：' + miss.join('；') : '各项达标，因滞后带或数据缺失维持候选');
     }
-    if (r.tier === '观察·等赔率') return pre + `便宜也被杀了，但估值回到中位只有 ${pc(r.up, 0, true)}，不值得重仓`;
+    if (r.tier === '观察·等赔率') return pre + `便宜也被杀了，但估值回到 5 年 25% 分位只有 ${pc(r.up, 0, true)}，不值得重仓`;
     if (r.tier === '观察·等恐慌') return pre + (r.cyc ? `${r.type}股规则：必须等 RSI<${T.rsi_cyc} 再出手` : '估值到了，恐慌还不够');
     return pre;
   };
@@ -135,7 +135,7 @@ ${cands.length ? cands.map((c) => `<div style="display: grid; grid-template-colu
 <div style="${MONO} font-size: 13px;">$${fx(c.px, 2)}</div>
 <div style="font-size: 11px; color: #3F4656; background: #ECEDF1; border-radius: 4px; padding: 2px 6px; align-self: flex-start;">${c.type}</div>
 </div>
-${dim(SK[c.quality], qText(c))}${dim(SK[c.v2], `PE ${fx(c.pe)}\n5 年分位 ${fx(c.pct)}%\n中位 ${fx(c.pe_med)}`)}${dim(SK[c.v3], pText(c))}${dim('todo', fourText(c))}${dim(SK[c.v5], oText(c))}${dim(M.veto ? 'bad' : 'ok', M.veto ? '宏观否决\n降一档' : `不否决\n萨姆 ${fx(M.sahm, 2)}`)}
+${dim(SK[c.quality], qText(c))}${dim(SK[c.v2], `PE ${fx(c.pe)}\n5 年分位 ${fx(c.pct)}%\n目标 PE ${fx(c.pe_tgt)}`)}${dim(SK[c.v3], pText(c))}${dim('todo', fourText(c))}${dim(SK[c.v5], oText(c))}${dim(M.veto ? 'bad' : 'ok', M.veto ? '宏观否决\n降一档' : `不否决\n萨姆 ${fx(M.sahm, 2)}`)}
 <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; justify-content: center;">
 <div style="${vs(c.tier)}">${R.tierLabel(c.tier)}</div>
 <div style="font-size: 12px; color: #5B6070; line-height: 1.5;">${esc(R.minus(why(c)))}</div>
@@ -158,7 +158,7 @@ ${tiers.map(([n, rule, act]) => `<div style="border: 1px solid #E3E1DA; border-r
 <div><span style="font-weight: 700; color: #15171C;">① 质量</span>：毛利率 ≥40%、营业利润率 ≥20%、ROE ≥15%。可用项全部满足（至少 2 项可用）= 达标，满足一项以上 = 部分</div>
 <div><span style="font-weight: 700; color: #15171C;">② 估值</span>：PE 5 年分位 ≤10% = 达标，≤20% = 部分。PE = 复权价 ÷ SEC 首次披露的 TTM EPS</div>
 <div><span style="font-weight: 700; color: #15171C;">③ 恐慌</span>：回撤 ≤−25% 且 RSI&lt;35（周期 / 高波动股 RSI&lt;30）= 达标；回撤 ≤−20% = 部分</div>
-<div><span style="font-weight: 700; color: #15171C;">⑤ 赔率</span>：上行（PE 回到 5 年中位）÷ 下行（同类机会 120 日最大回撤的最差 25%：稳健 ${pc(D.downs.core)} · 高波动 ${pc(D.downs.hv)} · 周期 ${pc(D.downs.cyc)}）。≥2.5 = 达标，≥1.5 = 部分</div>
+<div><span style="font-weight: 700; color: #15171C;">⑤ 赔率</span>：上行（PE 回到 5 年 25% 分位，回测显示比中位数更稳健）÷ 下行（同类机会 120 日最大回撤的最差 25%：稳健 ${pc(D.downs.core)} · 高波动 ${pc(D.downs.hv)} · 周期 ${pc(D.downs.cyc)}）。≥2.5 = 达标，≥1.5 = 部分</div>
 <div><span style="font-weight: 700; color: #15171C;">⑥ 环境</span>：市场在定价衰退（2 年期半年跌超 0.5pp 且 Sahm ≥0.5）时，所有标的降一级</div>
 <div><span style="font-weight: 700; color: #15171C;">④ 利空</span>：不参与量化初判，留给定性研究；但“财报暴雷坑”会加警示标签。① 缺失的标的最高只到“候选”。已是候选的标的用放宽阈值判断是否维持（滞后带）</div>
 </div>
