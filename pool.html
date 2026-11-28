@@ -32,8 +32,8 @@ R.page('pool.html', (main, D) => {
 <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #15171C; padding-bottom: 18px;">
 <div style="display: flex; flex-direction: column; gap: 6px;">
 <div style="font-size: 12px; letter-spacing: 0.12em; color: #5B6070; font-weight: 600;">UNIVERSE</div>
-<h1 style="margin: 0; font-size: 32px; font-weight: 700;">股票池：各行业优质资产 ${D.rows.length} 只</h1>
-<div style="font-size: 14px; color: #5B6070;">标准：大市值、护城河清晰、长期盈利和现金流稳定、资产负债表稳健。不含中概</div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 700;">股票池：熟悉、愿意研究的公司 ${D.rows.length} 只</h1>
+<div style="font-size: 14px; color: #5B6070;">标准：生活中接触得到、自己熟悉、愿意深入研究的大公司，加上少量 AI 主题股。即使出现强候选，不熟悉的公司也不会交易，所以不放进池子</div>
 </div>
 <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px;">
 <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="${MONO} font-weight: 600; background: #FFFFFF; border: 1px solid #C9CCD4; border-radius: 4px; padding: 2px 6px;">AAPL</span>稳健复利</span>
@@ -51,9 +51,9 @@ ${D.sectors.map((s) => `<div style="background: #FFFFFF; border: 1px solid #E3E1
 </div>
 <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px;">
 <div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
-<h3 style="margin: 0; font-size: 15px; font-weight: 700;">从旧信号池移出</h3>
-<div style="font-size: 13px; line-height: 1.7;"><span style="${MONO} font-weight: 600;">BABA</span> 中概　·　<span style="${MONO} font-weight: 600;">COIN LEU NET SNOW</span> 盈利不稳定或尚未盈利，不符合“优质资产”　·　<span style="${MONO} font-weight: 600;">QQQ SPY SOXX XLU</span> 移到大盘层，用于 VIX / 宽度类机会</div>
-<div style="font-size: 12px; color: #5B6070;">它们仍留在原来的信号系统里，不受影响</div>
+<h3 style="margin: 0; font-size: 15px; font-weight: 700;">2026-11-28 重选：移出 32 只、新增 9 只</h3>
+<div style="font-size: 13px; line-height: 1.7;">移出：<span style="${MONO} font-weight: 600;">AMAT LRCX KLAC TXN · ADBE CRM NOW INTU CDNS SNPS · TMUS · TJX ORLY · PEP · ABBV MRK TMO ISRG ABT VRTX · DE UNP ETN RTX CTAS · XOM CVX · LIN SHW · PLD AMT EQIX</span></div>
+<div style="font-size: 13px; line-height: 1.7;">新增：<span style="${MONO} font-weight: 600;">DIS DAL HOOD IBKR PFE · NBIS BE ANT SPCX</span>。NBIS、ANT、SPCX 暂无完整 TTM EPS，只能看恐慌维度</div>
 </div>
 <div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
 <h3 style="margin: 0; font-size: 15px; font-weight: 700;">为什么要分类型</h3>
