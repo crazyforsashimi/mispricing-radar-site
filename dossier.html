@@ -99,7 +99,7 @@ function draw(main, D, RS) {
 
   const tagS = (k) => 'font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; ' + (k === '公司' ? 'background: #FCEFE3; color: #8A4307;' : k === '宏观' ? 'background: #F1F0EB; color: #3F4656;' : 'background: #E8EEFC; color: #1F3F9E;');
   const summaryHtml = RS ? `<section style="background: #FFFFFF; border: 1px solid #E3E1DA; border-left: 4px solid #1F4FD1; border-radius: 10px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px;">
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">研究摘要</h2><span style="font-size: 12px; color: #5B6070;">${esc(RS.author)} · ${RS.date} · 研究时价格 $${fx(RS.price, 2)}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">研究摘要</h2><span style="font-size: 12px; color: #5B6070;">${esc(RS.author)} · ${RS.date} · 研究时价格 $${fx(RS.price, 2)}${RS.revised ? ' · 已修订：' + esc(RS.revised) : ''}</span></div>
 <div style="font-size: 14px; line-height: 1.8;">${esc(RS.summary)}</div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px;">
 <div style="display: flex; flex-direction: column;">${(RS.fundamentals || []).map((f) => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid #EEECE6; font-size: 13px;"><span style="color: #3F4656;">${esc(f.k)}</span><span style="${MONO} text-align: right;">${esc(f.v)}</span></div>`).join('')}</div>
