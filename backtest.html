@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错价机会雷达 · 历史回溯</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#F6F5F1}a{color:#1F4FD1}a:hover{color:#163A9E}tbody tr{cursor:pointer}tbody tr:hover td{background:#FAFAF7!important}@media(max-width:700px){#app>div{padding:20px 14px 48px!important}}</style>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+R.page('backtest.html', (main, D) => {
+  fetch('backtest.json?' + D.generated).then((r) => r.json()).then((B) => draw(main, D, B))
+    .catch(() => { main.innerHTML = R.nav('backtest.html') + '<div style="padding: 20px; color: #8A4307;">回测数据尚未生成</div>'; });
+});
+function draw(main, D, B) {
+  const { MONO, esc, nz } = R;
+  const pc = (v, d = 1, sign = true) => R.pc(v, d, sign);
+  const S = B.summary, base = B.baseline;
+  const st = { set: 'strong', sortKey: 'date', dir: -1, q: '' };
+
+  const cmpRow = (name, s, chip) => `<tr>
+<td style="padding: 10px 12px; border-bottom: 1px solid #EEECE6; text-align: left;">${chip}</td>
+<td style="padding: 10px 12px; border-bottom: 1px solid #EEECE6; ${MONO}">${s.n ?? '—'}${s.tickers ? ` <span style="color: #5B6070; font-size: 11px;">/ ${s.tickers} 只</span>` : ''}</td>
+${[60, 120, 250].map((h) => `<td style="padding: 10px 12px; border-bottom: 1px solid #EEECE6; ${MONO}">${pc(s['med' + h])} <span style="color: #5B6070;">· ${R.pc(s['win' + h], 0)}</span></td>`).join('')}
+<td style="padding: 10px 12px; border-bottom: 1px solid #EEECE6; ${MONO}">${s.xmed120 != null ? pc(s.xmed120) : '—'}</td>
+<td style="padding: 10px 12px; border-bottom: 1px solid #EEECE6; ${MONO}">${s.mae_med != null ? pc(s.mae_med, 1, false) : '—'}</td></tr>`;
+  const baseS = { n: null, med60: base[60].med, win60: base[60].win, med120: base[120].med, win120: base[120].win, med250: base[250].med, win250: base[250].win };
+
+  const bars = (rows, title, sub) => {
+    const mx = Math.max(0.05, ...rows.map((r) => Math.abs(r.med120 || 0)));
+    return `<div style="background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; flex-direction: column; gap: 2px;"><h3 style="margin: 0; font-size: 15px; font-weight: 700;">${title}</h3><span style="font-size: 12px; color: #5B6070;">${sub}</span></div>
+<div style="display: grid; grid-template-columns: 80px 1fr 210px; gap: 8px 12px; align-items: center; font-size: 12px;">
+${rows.map((r) => { const v = r.med120 || 0, w = (Math.abs(v) / mx * 50).toFixed(1); return `<span style="${MONO} font-weight: 600;">${esc(r.k)}</span>
+<div style="position: relative; height: 16px; background: #F6F5F1; border-radius: 3px;" title="${esc(r.k)}：${r.n} 次，120 日中位 ${pc(r.med120)}，胜率 ${R.pc(r.win120, 0)}"><div style="position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #8A8F9C;"></div>
+<div style="position: absolute; top: 2px; bottom: 2px; ${v >= 0 ? 'left' : 'right'}: 50%; width: ${w}%; background: ${v >= 0 ? '#1F4FD1' : '#C8650F'}; border-radius: 2px;"></div></div>
+<span style="${MONO}">${pc(r.med120)} · 胜率 ${R.pc(r.win120, 0)} · ${r.n} 次</span>`; }).join('')}
+</div></div>`;
+  };
+  const so = B.by_odds['强候选'];
+  const lowOdds = so.find((r) => r.k === '2.5–4') || {}, hiOdds = so.filter((r) => r.k !== '2.5–4' && r.k !== '<2.5');
+  const hiN = hiOdds.reduce((a, r) => a + r.n, 0);
+
+  main.innerHTML = `${R.nav('backtest.html')}
+${R.header({ eyebrow: 'OPPORTUNITY RADAR · 历史回溯', title: '工具发出信号之后，发生了什么', sub: `用与每日扫描完全相同的规则，逐日回放 ${B.start.slice(0, 4)}–${B.end.slice(0, 4)} 年，统计进入强候选 / 候选之后的表现`, rightHtml: `<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;"><div style="${MONO} font-size: 22px; font-weight: 600;">${B.start.slice(0, 4)}–${B.end.slice(0, 4)}</div><div style="font-size: 12px; color: #5B6070;">${B.n_tickers} 只 · 回测生成于 ${B.generated.slice(0, 10)}</div></div>` }, D)}
+<div style="background: #FCEFE3; border: 1px solid #F0C9A3; color: #6B3608; border-radius: 8px; padding: 12px 16px; font-size: 13px; line-height: 1.7;">
+<b>读之前先看局限：</b>①<b>幸存者偏差</b>：股票池是 2026 年按“熟悉、优质”选的，历史上这些公司大多是赢家，所以连“任意一天买入”的基准都很高；②不含 ④ 财报暴雷坑（只标注、不改分级）；③行情来自 Yahoo（拆股复权、不含分红），HON、SPGI 近年有分拆，历史 PE 略有偏差；④同一次大跌里多只股票同时触发，样本高度相关，实际独立事件比次数少。<b>这一页是用来检验和改进规则的，不是证明工具有效。</b>
+</div>
+<section style="display: flex; flex-direction: column; gap: 12px;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">信号之后的收益 · 和“随便哪天买入”对比</h2>
+<div style="overflow-x: auto; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px;">
+<table style="border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13px; text-align: right;">
+<thead><tr>${['', '次数', '60 日 · 胜率', '120 日 · 胜率', '250 日 · 胜率', '120 日超额 SPY', '120 日内最大回撤'].map((h, i) => `<th style="padding: 10px 12px; border-bottom: 2px solid #15171C; background: #FAFAF7; font-size: 12px; text-align: ${i ? 'right' : 'left'};">${h}</th>`).join('')}</tr></thead>
+<tbody style="cursor: default;">
+${cmpRow('强候选', S['强候选'], `<span style="${R.tierStyle('强候选')}">强候选</span>`)}
+${cmpRow('候选', S['候选'], `<span style="${R.tierStyle('候选')}">候选及以上</span>`)}
+${cmpRow('基准', baseS, '<span style="font-size: 13px; font-weight: 600; color: #3F4656;">基准：池内股票任意一天买入</span>')}
+</tbody></table></div>
+<div style="font-size: 12px; color: #5B6070; line-height: 1.6;">收益是中位数；“胜率”= 收益为正的比例；“入场日”= 分级升到强候选（或候选）的第一天，按当天收盘价计。${B.days_with['强候选']} 个交易日（共 ${B.total_days} 个）至少有一只强候选；宏观否决生效 ${B.veto_days} 天。</div>
+</section>
+<section style="background: #15171C; color: #F6F5F1; border-radius: 10px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px;">
+<div style="font-weight: 700; font-size: 16px;">回测告诉我们什么</div>
+<div style="font-size: 13px; line-height: 1.8; color: #E3E1DA;">
+<div>① <b style="color: #F5B97A;">强候选整体没有跑赢基准</b>：120 日中位 ${pc(S['强候选'].med120)}、胜率 ${R.pc(S['强候选'].win120, 0)}，基准是 ${pc(base[120].med)}、${R.pc(base[120].win, 0)}；而且平均要先忍受 ${pc(S['强候选'].mae_med, 1, false)} 的回撤。</div>
+<div>② <b style="color: #9DB5F5;">赔率越“高”越差</b>：赔率 2.5–4 的强候选 ${lowOdds.n} 次，120 日中位 ${pc(lowOdds.med120)}、胜率 ${R.pc(lowOdds.win120, 0)}；赔率 4 以上 ${hiN} 次，胜率只有约 50%。赔率虚高往往说明“5 年中位 PE”来自回不去的高估值期，是价值陷阱的信号。</div>
+<div>③ <b style="color: #9DB5F5;">候选的胜率略好于基准</b>（120 日 ${R.pc(S['候选'].win120, 0)} vs ${R.pc(base[120].win, 0)}），收益接近。</div>
+<div style="color: #A9AEBA; font-size: 12px;">下一步：测试“赔率封顶 / 上行改用保守目标”的规则，并在独立事件层面（去掉同一次大跌的重复样本）重新检验；规则改动会先在这里回测，再上线。</div>
+</div></section>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; align-items: start;">
+${bars(B.by_odds['强候选'].filter((r) => r.n), '强候选 · 按入场赔率分组', '入场 120 日收益中位数；蓝 = 正，橙 = 负')}
+${bars(B.by_odds['候选'].filter((r) => r.n), '候选 · 按入场赔率分组', '入场 120 日收益中位数')}
+${bars(B.by_year['强候选'], '强候选 · 按年份', '2022 年熊市一年就占了约四分之一')}
+${bars(B.by_type['强候选'].concat(B.by_type['候选'].map((r) => ({ ...r, k: r.k + '·候选' }))), '按股票类型', '强候选与候选分别统计')}
+</div>
+<section style="display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 18px; font-weight: 700;">每一次信号</h2>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><span id="chips" style="display: contents;"></span>
+<input id="q" type="text" placeholder="代码" style="font: inherit; font-size: 13px; border: 1px solid #C9CCD4; border-radius: 8px; padding: 7px 12px; width: 110px;">
+<span id="shown" style="${MONO} font-size: 12px; color: #5B6070;"></span></div></div>
+<div style="overflow-x: auto; background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px;">
+<table style="border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 1500px; width: 100%;"><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
+<div style="font-size: 12px; color: #5B6070;">入场 = 分级升到所选级别的第一天；出场 = 跌回该级别以下的第一天（统计收益仍按固定持有期计算，不按出场日）。点击一行打开该股票的研究底稿。</div>
+</section>
+${R.footer(D)}`;
+
+  const COLS = [
+    ['t', '标的', 'l'], ['date', '入场日', 'l'], ['exit', '出场日', 'l'], ['days', '持续', ''], ['px', '入场价', ''], ['pe', 'PE', ''], ['pct', 'PE 分位', ''],
+    ['dd', '距高点', ''], ['rsi', 'RSI', ''], ['odds', '赔率', ''], ['f20', '20 日', ''], ['f60', '60 日', ''], ['f120', '120 日', ''], ['f250', '250 日', ''],
+    ['x120', '120 日超额', ''], ['mae120', '120 日内最大回撤', ''], ['mfe250', '250 日内最高', '']
+  ];
+  const fmt = { px: (v) => R.fx(v, 2), pe: (v) => R.fx(v), pct: (v) => R.fx(v, 0), dd: (v) => R.fx(v, 0) + '%', rsi: (v) => R.fx(v, 0), odds: (v) => R.fx(v, 1), days: (v) => v + ' 天' };
+  const td = 'padding: 8px 10px; border-bottom: 1px solid #EEECE6; white-space: nowrap; text-align: right;';
+  const color = (v) => v == null ? '' : v >= 0 ? ' color: #1F3F9E;' : ' color: #8A4307;';
+  function drawTable() {
+    const chips = document.getElementById('chips'); chips.textContent = '';
+    [['strong', `强候选 ${B.strong.length}`], ['cand', `候选及以上 ${B.cand.length}`]].forEach(([k, l]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = l;
+      b.style.cssText = 'font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer; ' + (st.set === k ? 'background: #15171C; color: #FFFFFF; border: 1px solid #15171C; font-weight: 600;' : 'background: #FFFFFF; color: #3F4656; border: 1px solid #C9CCD4;');
+      b.onclick = () => { st.set = k; drawTable(); }; chips.appendChild(b);
+    });
+    let list = B[st.set].filter((r) => !st.q || r.t.includes(st.q.toUpperCase()));
+    list = list.slice().sort((a, b) => { const x = a[st.sortKey], y = b[st.sortKey]; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * st.dir; });
+    document.getElementById('shown').textContent = `显示 ${list.length} 次`;
+    const th = document.getElementById('th');
+    th.innerHTML = COLS.map(([k, n, l], i) => `<th data-k="${k}" style="padding: 10px; border-bottom: 2px solid #15171C; background: #FAFAF7; font-size: 12px; cursor: pointer; white-space: nowrap; text-align: ${l ? 'left' : 'right'};${i === 0 ? ' position: sticky; left: 0; z-index: 2;' : ''}">${n}${st.sortKey === k ? (st.dir === 1 ? ' ↑' : ' ↓') : ''}</th>`).join('');
+    th.querySelectorAll('th').forEach((h) => h.onclick = () => { const k = h.dataset.k; st.dir = st.sortKey === k ? -st.dir : (['t', 'date', 'exit'].includes(k) ? 1 : -1); st.sortKey = k; drawTable(); });
+    document.getElementById('tb').innerHTML = list.map((r) => `<tr data-t="${esc(r.t)}">${COLS.map(([k, , l], i) => {
+      const v = r[k], ret = k[0] === 'f' || k[0] === 'x' || k.startsWith('ma') || k.startsWith('mf');
+      const txt = v == null ? '—' : ret ? R.pc(v, 1, true) : fmt[k] ? fmt[k](v) : esc(v);
+      return `<td style="${td}${l ? ' text-align: left;' : ''}${MONO}${ret ? color(v) : ''}${i === 0 ? ' position: sticky; left: 0; background: #FFFFFF; font-weight: 600;' : ''}">${txt}</td>`;
+    }).join('')}</tr>`).join('');
+    document.querySelectorAll('#tb tr').forEach((tr) => tr.onclick = () => { location.href = R.dossier(tr.dataset.t); });
+  }
+  document.getElementById('q').oninput = (e) => { st.q = e.target.value.trim(); drawTable(); };
+  drawTable();
+}
+</script>
+</body>
+</html>

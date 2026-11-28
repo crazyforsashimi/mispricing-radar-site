@@ -14,7 +14,7 @@
   const pc = (v, d = 0, sign = false) => nz(v) ? minus((sign && v > 0 ? '+' : '') + (v * 100).toFixed(d) + '%') : '—';
   const pp = (v, d = 1, sign = false) => nz(v) ? minus((sign && v > 0 ? '+' : '') + v.toFixed(d) + '%') : '—';
 
-  const PAGES = [['index.html', '宏观环境'], ['funnel.html', '筛选漏斗'], ['table.html', '数据表'], ['pool.html', '股票池']];
+  const PAGES = [['index.html', '宏观环境'], ['funnel.html', '筛选漏斗'], ['table.html', '数据表'], ['pool.html', '股票池'], ['backtest.html', '历史回溯']];
   function nav(active) {
     return `<nav aria-label="页面导航" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px;">` +
       PAGES.map(([h, n]) => h === active
